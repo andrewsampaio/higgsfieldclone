@@ -196,6 +196,31 @@ const CASES: Record<string, Case[]> = {
       media: { reference: 2, video: 1, audio: 1 },
     },
   ],
+  "seedance-2.5-runware": [
+    text("seedance-2.5/generate"),
+    {
+      name: "start frame only",
+      path: "seedance-2.5/generate",
+      media: { start: 1 },
+    },
+    {
+      name: "first and last frame",
+      path: "seedance-2.5/generate",
+      media: { start: 1, end: 1 },
+    },
+    {
+      name: "frames with references and a voice",
+      path: "seedance-2.5/generate",
+      media: { start: 1, end: 1, reference: 2, audio: 1 },
+      settings: { aspectRatio: "9:16", resolution: "1080p" },
+    },
+    {
+      name: "draft",
+      path: "seedance-2.5/draft",
+      media: { reference: 1 },
+      settings: { draft: true, resolution: "1080p" },
+    },
+  ],
   "seedance-2": [
     text("bytedance/seedance-2.0/text-to-video"),
     {
@@ -739,6 +764,7 @@ const UNLABELLED = new Set([
   "seedance-2.5-extend.resolution",
 ])
 const DOCS_PREFIX = "https://docs.higgsfield.ai/docs/models/"
+const RUNWARE_DOCS_PREFIX = "https://runware.ai/docs/models/"
 const CRAWLED = new URL("../_reference/docs/models/", import.meta.url)
 
 function visibleStrings(model: ModelEntry): string[] {
@@ -778,6 +804,11 @@ describe("catalog metadata", () => {
     describe(model.id, () => {
       it("cites docs pages", () => {
         expect(model.docs.length).toBeGreaterThan(0)
+        if (model.platform === "runware") {
+          for (const url of model.docs)
+            expect(url.startsWith(RUNWARE_DOCS_PREFIX)).toBe(true)
+          return
+        }
         for (const url of model.docs) {
           expect(url.startsWith(DOCS_PREFIX)).toBe(true)
           // Every cited page was crawled into _reference/docs/models.

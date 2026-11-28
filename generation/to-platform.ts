@@ -16,7 +16,8 @@ export function toPlatform(plane: GenerationPlane): PlatformRequest {
   const model = getModel(plane.model)
   validateMedia(model, plane.media, plane.inputMode)
   const text = plane.prompt.text.trim()
-  if (model.requirePrompt && !text)
+  // A finalize reuses the draft's prompt.
+  if (model.requirePrompt && !text && !plane.draft)
     throw new Error(`A prompt is required for ${model.label}.`)
   if (model.maxPromptLength && text.length > model.maxPromptLength)
     throw new Error(

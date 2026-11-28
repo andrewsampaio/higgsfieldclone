@@ -1248,6 +1248,136 @@ exports[`toPlatform: every model and input mode > seedance-2.5-extend > source 1
 }
 `;
 
+exports[`toPlatform: every model and input mode > seedance-2.5-runware > draft 1`] = `
+{
+  "body": {
+    "_resolution": "480p",
+    "duration": 5,
+    "height": 480,
+    "inputs": {
+      "referenceImages": [
+        "https://media.example.com/reference-1.jpg",
+      ],
+    },
+    "model": "bytedance:seedance@2.5",
+    "positivePrompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.
+
+@Image1 is a visual reference.",
+    "settings": {
+      "audio": true,
+      "draft": true,
+    },
+    "width": 854,
+  },
+  "path": "seedance-2.5/draft",
+  "provider": "runware",
+}
+`;
+
+exports[`toPlatform: every model and input mode > seedance-2.5-runware > first and last frame 1`] = `
+{
+  "body": {
+    "_resolution": "720p",
+    "duration": 5,
+    "inputs": {
+      "frameImages": [
+        {
+          "frame": "first",
+          "image": "https://media.example.com/start-1.png",
+        },
+        {
+          "frame": "last",
+          "image": "https://media.example.com/end-1.png",
+        },
+      ],
+    },
+    "model": "bytedance:seedance@2.5",
+    "positivePrompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
+    "resolution": "720p",
+    "settings": {
+      "audio": true,
+    },
+  },
+  "path": "seedance-2.5/generate",
+  "provider": "runware",
+}
+`;
+
+exports[`toPlatform: every model and input mode > seedance-2.5-runware > frames with references and a voice 1`] = `
+{
+  "body": {
+    "_resolution": "1080p",
+    "duration": 5,
+    "height": 1920,
+    "inputs": {
+      "referenceAudios": [
+        "https://media.example.com/audio-1.mp3",
+      ],
+      "referenceImages": [
+        "https://media.example.com/start-1.png",
+        "https://media.example.com/end-1.png",
+        "https://media.example.com/reference-1.jpg",
+        "https://media.example.com/reference-2.jpg",
+      ],
+    },
+    "model": "bytedance:seedance@2.5",
+    "positivePrompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.
+
+@Image1 is the exact first frame.
+@Image2 is the exact last frame.
+@Image3 is a visual reference.
+@Image4 is a visual reference.
+@Audio1 is a voice reference.",
+    "settings": {
+      "audio": true,
+    },
+    "width": 1080,
+  },
+  "path": "seedance-2.5/generate",
+  "provider": "runware",
+}
+`;
+
+exports[`toPlatform: every model and input mode > seedance-2.5-runware > start frame only 1`] = `
+{
+  "body": {
+    "_resolution": "720p",
+    "duration": 5,
+    "inputs": {
+      "frameImages": [
+        "https://media.example.com/start-1.png",
+      ],
+    },
+    "model": "bytedance:seedance@2.5",
+    "positivePrompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
+    "resolution": "720p",
+    "settings": {
+      "audio": true,
+    },
+  },
+  "path": "seedance-2.5/generate",
+  "provider": "runware",
+}
+`;
+
+exports[`toPlatform: every model and input mode > seedance-2.5-runware > text 1`] = `
+{
+  "body": {
+    "_resolution": "720p",
+    "duration": 5,
+    "height": 720,
+    "model": "bytedance:seedance@2.5",
+    "positivePrompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
+    "settings": {
+      "audio": true,
+    },
+    "width": 1280,
+  },
+  "path": "seedance-2.5/generate",
+  "provider": "runware",
+}
+`;
+
 exports[`toPlatform: every model and input mode > soul > image reference 1`] = `
 {
   "body": {

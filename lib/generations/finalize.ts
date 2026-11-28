@@ -60,8 +60,16 @@ export async function finalizeGeneration(
   if (!gen.providerRequestId) return "not_submitted"
 
   const status = await deps.status(gen.provider, gen.providerRequestId)
+  // An id stored before the send that the provider never received: the
+  // reconciler fails and refunds it once the submit window has passed.
+  if (status.status === "not_found") return "in_flight"
   if (!PLATFORM_TERMINAL.has(status.status)) {
-    const next = status.status === "in_progress" ? "in_progress" : gen.status
+    const next =
+      status.status === "in_progress"
+        ? "in_progress"
+        : gen.status === "pending_submit"
+          ? "queued"
+          : gen.status
     await generations.updateOne(
       { _id: gen._id, status: { $in: [...IN_FLIGHT] } },
       { $set: { status: next, updatedAt: new Date() } }
@@ -104,6 +112,7 @@ export async function finalizeGeneration(
         $set: {
           status: "completed",
           outputs,
+          ...(status.meta ? { providerMeta: status.meta } : {}),
           finishedAt: new Date(),
           updatedAt: new Date(),
           ...(first?.width && first.height

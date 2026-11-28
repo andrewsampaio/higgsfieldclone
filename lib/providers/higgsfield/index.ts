@@ -10,7 +10,7 @@ const REQUEST_ID = /^[a-f0-9-]{8,64}$/i
 /** Higgsfield behind the provider interface. The client is resolved per call so tests can swap it. */
 export const higgsfieldProvider: GenerationProvider = {
   id: "higgsfield",
-  submit: (request, webhookUrl) =>
+  submit: (request, { webhookUrl }) =>
     higgsfield().submit(request.path, request.body, webhookUrl),
   status: (requestId) => higgsfield().status(requestId),
   cancel: (requestId) => higgsfield().cancel(requestId),

@@ -26,10 +26,21 @@ export type PlatformArtifact = {
 }
 
 export type RequestStatus = {
+  /** A PlatformStatus, or "not_found" when the provider has no such request. */
   status: string
   requestId: string
   artifacts: PlatformArtifact[]
   error?: string
+  /** Provider facts worth keeping on the generation (real cost, draft id). */
+  meta?: ProviderMeta
+}
+
+/** Stored on the generation as `providerMeta`. */
+export type ProviderMeta = {
+  /** What the provider actually charged, in USD. */
+  costUsd?: number
+  /** Id to finalize a draft with. */
+  draftId?: string
 }
 
 export type Estimate = { credits: number; usd: number }
@@ -46,7 +57,16 @@ export type WebhookEnvelope = { requestId: string; status: string }
  */
 export interface GenerationProvider {
   readonly id: ProviderId
-  submit(request: PlatformRequest, webhookUrl?: string): Promise<QueuedRequest>
+  /**
+   * The request id the provider will use, known before sending. When
+   * present, it is stored first, so a lost reply is resolved by asking the
+   * provider instead of refunding.
+   */
+  requestIdFor?(generationId: string): string
+  submit(
+    request: PlatformRequest,
+    options: { generationId: string; webhookUrl?: string }
+  ): Promise<QueuedRequest>
   status(requestId: string): Promise<RequestStatus>
   /** Absent when the provider cannot cancel; timeouts then only refund. */
   cancel?(requestId: string): Promise<void>

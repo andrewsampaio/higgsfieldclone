@@ -63,6 +63,8 @@ export const submitSchema = z.object({
     .default([]),
   projectId: z.string().nullish(),
   presetId: z.string().max(80).optional(),
+  /** A finished draft of this model to finalize (drafts only). */
+  fromDraft: z.string().optional(),
 })
 
 export type SubmitInput = z.input<typeof submitSchema>
@@ -165,6 +167,9 @@ export async function submitGeneration(
     )
 
   const media = await resolveOwnedMedia(user.objectId, input.media)
+  const draft = input.fromDraft
+    ? await ownedDraft(user, model.id, input.fromDraft)
+    : undefined
   let plane: GenerationPlane
   let request: PlatformRequest
   try {
@@ -174,6 +179,7 @@ export async function submitGeneration(
       prompt: { text: input.prompt.trim() },
       media: groupMedia(media),
       settings: parseSettings(model, input.settings),
+      ...(draft ? { draft: draft.plane } : {}),
     }
     // Paths and bodies come from the catalog, never from the client.
     request = toPlatform(plane)
@@ -221,7 +227,8 @@ export async function submitGeneration(
     provider: request.provider,
     modelPath: request.path,
     requestBody: request.body,
-    prompt: plane.prompt.text,
+    ...(draft ? { parentGenerationId: draft.parentId } : {}),
+    prompt: draft?.prompt ?? plane.prompt.text,
     settings: plane.settings,
     media: media.map(({ role, kind, displayUrl, name }) => ({
       role,
@@ -296,6 +303,33 @@ export async function submitGeneration(
   return toGenerationView(await sendToPlatform(doc))
 }
 
+/** A finished draft of this model that the user owns, ready to finalize. */
+async function ownedDraft(user: SessionUser, modelId: string, id: string) {
+  const { generations } = await collections()
+  const parent = ObjectId.isValid(id)
+    ? await generations.findOne({
+        _id: new ObjectId(id),
+        userId: user.objectId,
+      })
+    : null
+  if (!parent) throw new NotFoundError("Draft not found.")
+  const draftId = parent.providerMeta?.draftId
+  if (parent.modelId !== modelId || parent.status !== "completed" || !draftId)
+    throw new UserFacingError(
+      "Only a finished draft of this model can be finalized.",
+      "NOT_A_DRAFT"
+    )
+  const seconds = Number(parent.settings.duration)
+  return {
+    parentId: parent._id,
+    prompt: parent.prompt,
+    plane: {
+      id: draftId,
+      seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 5,
+    },
+  }
+}
+
 /** Submit a pending generation. Definite failures refund; ambiguous ones wait for the reconciler. */
 export async function sendToPlatform(
   doc: GenerationDoc
@@ -303,10 +337,24 @@ export async function sendToPlatform(
   const { generations } = await collections()
   const id = doc._id
   const providerId = doc.provider ?? "higgsfield"
+  const target = provider(providerId)
   try {
-    const queued = await provider(providerId).submit(
+    // Providers that name the request up front get it stored before the
+    // send, so a lost reply is resolved by asking them, never by a resend.
+    const known = target.requestIdFor?.(id.toHexString())
+    if (known && !doc.providerRequestId) {
+      await generations.updateOne(
+        { _id: id, status: "pending_submit" },
+        { $set: { providerRequestId: known, updatedAt: new Date() } }
+      )
+      doc = { ...doc, providerRequestId: known }
+    }
+    const queued = await target.submit(
       { provider: providerId, path: doc.modelPath, body: doc.requestBody },
-      webhookUrlFor(providerId, id.toHexString())
+      {
+        generationId: id.toHexString(),
+        webhookUrl: webhookUrlFor(providerId, id.toHexString()),
+      }
     )
     const status = queued.status === "in_progress" ? "in_progress" : "queued"
     const updated = await generations.findOneAndUpdate(

@@ -7,6 +7,7 @@ import {
   creditsFromUsd,
   fromPrice,
   priceFor,
+  priceKey,
   roundCredits,
   toCreditTable,
   tryPriceFor,
@@ -198,7 +199,11 @@ describe("priceFor", () => {
               media,
               settings: { ...defaults, ...variant },
             })
-            if (!PRICING_TABLE[request.path]) unpriced.add(request.path)
+            const key = priceKey({
+              provider: model.platform ?? "higgsfield",
+              ...request,
+            })
+            if (!PRICING_TABLE[key]) unpriced.add(key)
           } catch {
             /* invalid combination */
           }

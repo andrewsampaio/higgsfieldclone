@@ -93,6 +93,44 @@ export async function reconcile(
       }
     })
 
+  // 1b. Submits whose id we stored before sending: ask the provider whether
+  // the request arrived. Unknown → fail and refund; known → finalize.
+  const unconfirmedWithId = await generations
+    .find({
+      status: "pending_submit",
+      providerRequestId: { $exists: true },
+      createdAt: { $lt: new Date(now.getTime() - pendingMs) },
+    })
+    .limit(BATCH)
+    .toArray()
+  for (const gen of unconfirmedWithId)
+    await guard(async () => {
+      const status = await provider(gen.provider).status(gen.providerRequestId!)
+      if (status.status !== "not_found") {
+        const outcome = await finalizeGeneration(gen._id)
+        if (outcome === "completed" || outcome === "refunded")
+          summary.finalized++
+        return
+      }
+      const result = await generations.updateOne(
+        { _id: gen._id, status: "pending_submit" },
+        {
+          $set: {
+            status: "failed",
+            errorKind: "submit",
+            error:
+              "We couldn't confirm this generation started. Credits refunded.",
+            finishedAt: now,
+            updatedAt: now,
+          },
+        }
+      )
+      if (result.modifiedCount) {
+        await refundGeneration(gen._id, "generation_refund")
+        summary.unconfirmed++
+      }
+    })
+
   // 2. Timeouts: runs that never finish must not hold credits forever.
   const expired = await generations
     .find({

@@ -56,7 +56,7 @@ export type PlatformPaths = {
 }
 
 /** Generation providers the server can send a request to. */
-export type ProviderId = "higgsfield"
+export type ProviderId = "higgsfield" | "runware"
 
 /** What a model's mapper builds: the provider's endpoint path and JSON body. */
 export type PlatformCall = { path: string; body: Record<string, unknown> }
@@ -87,6 +87,12 @@ export type ModelEntry = {
   toPlatform?: (plane: GenerationPlane) => PlatformCall
   /** Provider that serves this model; Higgsfield when unset. */
   platform?: ProviderId
+  /**
+   * One media tray where each item picks its role (reference, start, end),
+   * instead of exclusive Frames / References tabs. The mapper decides how
+   * the mix is sent.
+   */
+  unifiedTray?: boolean
   /** Brand file name in /public/model-icons (without .svg). */
   icon?: string
   /** Picker order, lower first. Unset sorts last. */
@@ -116,4 +122,9 @@ export type GenerationPlane = {
   prompt: { text: string }
   media: Partial<Record<MediaRole, MediaItem[]>>
   settings: Record<string, unknown>
+  /**
+   * Finalize this draft instead of generating anew. Set by the server from a
+   * finished draft the user owns; the browser can't name a provider id.
+   */
+  draft?: { id: string; seconds: number }
 }

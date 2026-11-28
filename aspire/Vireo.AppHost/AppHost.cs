@@ -19,6 +19,16 @@ var mock = builder.AddJavaScriptApp("mock-higgsfield", repoRoot, "mock:higgsfiel
     .WithPnpm()
     .WithHttpEndpoint(port: 4010, env: "MOCK_HF_PORT", isProxied: false);
 
+// Runware: the real API when a key is in the user secrets
+// (`dotnet user-secrets set Parameters:runware-api-key <key>`), else the mock.
+var useRealRunware = !string.IsNullOrWhiteSpace(
+    builder.Configuration["Parameters:runware-api-key"]);
+var mockRunware = useRealRunware
+    ? null
+    : builder.AddJavaScriptApp("mock-runware", repoRoot, "mock:runware")
+        .WithPnpm()
+        .WithHttpEndpoint(port: 4020, env: "MOCK_RUNWARE_PORT", isProxied: false);
+
 // Creates indexes and seeds the Effects presets, then exits (scripts/db-init.ts).
 var dbInit = builder.AddJavaScriptApp("db-init", repoRoot, "db:init")
     .WithPnpm()
@@ -53,5 +63,13 @@ var web = builder.AddJavaScriptApp("web", repoRoot, "dev")
     .WaitForCompletion(dbInit)
     .WaitForCompletion(account)
     .WaitFor(mock);
+
+if (mockRunware is null)
+    web.WithEnvironment("RUNWARE_API_KEY",
+        builder.AddParameter("runware-api-key", secret: true));
+else
+    web.WithEnvironment("RUNWARE_API_BASE_URL", mockRunware.GetEndpoint("http"))
+        .WithEnvironment("RUNWARE_API_KEY", "mock")
+        .WaitFor(mockRunware);
 
 builder.Build().Run();

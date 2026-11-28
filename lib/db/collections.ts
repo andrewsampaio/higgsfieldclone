@@ -104,8 +104,12 @@ export interface GenerationDoc {
   status: GenerationStatus
   /** Who runs this generation; absent on generations stored before providers (Higgsfield). */
   provider?: ProviderId
-  /** The provider's id for the request, once the submit is confirmed. */
+  /** The provider's id for the request (before sending, when the provider allows it). */
   providerRequestId?: string
+  /** Provider facts kept after completion: real cost, draft id. */
+  providerMeta?: { costUsd?: number; draftId?: string }
+  /** The draft this generation finalizes. */
+  parentGenerationId?: ObjectId
   /** Credits charged, and how they split across buckets. */
   cost: number
   costSplit: Credits

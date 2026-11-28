@@ -23,18 +23,28 @@ import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
 import {
   copyFromUrl,
   deleteObjects,
+  extensionFor,
   MediaTooLargeError,
+  ownKeyFor,
+  presignedPut,
+  putObject,
+  publicUrlFor,
   readCapped,
+  readObject,
   storageDriver,
 } from "@/lib/storage"
 import { probeMedia } from "@/lib/storage/probe"
 
 /**
- * Reference uploads: the server asks the platform for a signed upload URL
- * (POST /files/generate-upload-url, docs: concepts/file-uploads), the browser
- * PUTs the file straight there, then confirms. The ticket's public URL is
- * HMAC-signed so confirm only ever fetches URLs the platform issued to this
- * user (no server-side request forgery). Signed upload URLs are never logged.
+ * Reference uploads. The server issues a signed URL, the browser PUTs the
+ * file straight there, then confirms. Where the file goes:
+ *   - R2 configured: our bucket, through a presigned PUT;
+ *   - otherwise, Higgsfield configured: its signed upload URL (POST
+ *     /files/generate-upload-url, docs: concepts/file-uploads), as before;
+ *   - otherwise (local development): /api/upload/local, signed by us.
+ * The ticket's public URL is HMAC-signed so confirm only ever reads URLs we
+ * issued to this user (no server-side request forgery). Signed upload URLs
+ * are never logged.
  */
 
 export const MAX_UPLOAD_BYTES: Record<MediaKind, number> = {
@@ -87,17 +97,83 @@ export async function createUploadTicket(user: SessionUser, raw: unknown) {
     LIMITS.uploadPerUser.window,
     "Too many uploads. Wait a few minutes and try again."
   )
-  // Uploads still go through Higgsfield's signed URLs; P2 replaces this with
-  // our own storage (docs/spec-story-studio.md, 5.4).
-  const uploader = provider("higgsfield")
-  if (!uploader.createUpload)
-    throw new UserFacingError("Uploads aren't available.", "UPLOADS_OFF")
-  const ticket = await uploader.createUpload(contentType)
+  const ticket = await issueTicket(user, contentType)
   const expires = Date.now() + TICKET_TTL_MS
   return {
     ticket,
     token: `${expires}.${sign([user.id, ticket.public_url, contentType, String(expires)])}`,
   }
+}
+
+function uploadMode(): "r2" | "platform" | "local" {
+  if (storageDriver() === "r2") return "r2"
+  return env().HF_CREDENTIALS ? "platform" : "local"
+}
+
+async function issueTicket(user: SessionUser, contentType: string) {
+  const mode = uploadMode()
+  if (mode === "platform") {
+    // Higgsfield's signed URLs, while it's the provider and there's no R2.
+    const uploader = provider("higgsfield")
+    if (!uploader.createUpload)
+      throw new UserFacingError("Uploads aren't available.", "UPLOADS_OFF")
+    return uploader.createUpload(contentType)
+  }
+  const key = `u/${user.id}/uploads/${new ObjectId().toHexString()}.${extensionFor(contentType)}`
+  const headers = { "Content-Type": contentType }
+  if (mode === "r2")
+    return {
+      upload_url: await presignedPut(key, contentType, TICKET_TTL_MS / 1000),
+      public_url: publicUrlFor(key),
+      content_type: contentType,
+      upload_headers: headers,
+    }
+  const expires = String(Date.now() + TICKET_TTL_MS)
+  const query = new URLSearchParams({
+    key,
+    type: contentType,
+    exp: expires,
+    sig: sign(["local-put", key, contentType, expires]),
+  })
+  return {
+    upload_url: `${env().APP_URL.replace(/\/$/, "")}/api/upload/local?${query}`,
+    public_url: publicUrlFor(key),
+    content_type: contentType,
+    upload_headers: headers,
+  }
+}
+
+/**
+ * Development-only target for local upload tickets: checks our signature and
+ * stores the bytes under .data/media. The browser sends no cookie here, so
+ * the signature is the only authority.
+ */
+export async function receiveLocalUpload(request: Request): Promise<void> {
+  if (env().NODE_ENV === "production" || storageDriver() !== "local")
+    throw new NotFoundError()
+  const params = new URL(request.url).searchParams
+  const key = params.get("key") ?? ""
+  const type = params.get("type") ?? ""
+  const exp = params.get("exp") ?? ""
+  const expected = Buffer.from(sign(["local-put", key, type, exp]), "hex")
+  const given = Buffer.from(params.get("sig") ?? "", "hex")
+  if (
+    expected.length !== given.length ||
+    !timingSafeEqual(expected, given) ||
+    Number(exp) < Date.now()
+  )
+    throw new UserFacingError(
+      "This upload link is invalid or expired.",
+      "BAD_TICKET"
+    )
+  if (request.headers.get("content-type") !== type || !request.body)
+    throw new UserFacingError(
+      "The file type doesn't match the ticket.",
+      "BAD_TICKET"
+    )
+  const kind = mediaKindFromMime(requireUploadContentType(type))
+  const bytes = await readCapped(request.body, MAX_UPLOAD_BYTES[kind])
+  await putObject(key, bytes, type)
 }
 
 export const recordSchema = z.object({
@@ -157,8 +233,17 @@ export async function recordUpload(
     name: input.name.slice(0, 120),
     createdAt: new Date(),
   }
+  const ownKey = ownKeyFor(input.publicUrl)
   try {
-    if (storageDriver() === "r2") {
+    if (ownKey) {
+      // Already in our storage: measure it where it is.
+      const bytes = await readObject(ownKey, MAX_UPLOAD_BYTES[kind])
+      Object.assign(
+        doc,
+        { key: ownKey, bytes: bytes.length },
+        probeMedia(bytes, contentType)
+      )
+    } else if (storageDriver() === "r2") {
       // Platform uploads are tagged temporary; keep our own copy for the library.
       const stored = await copyFromUrl(
         input.publicUrl,

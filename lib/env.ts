@@ -60,6 +60,9 @@ const schema = z.object({
   HF_WEBHOOK_BASE_URL: optionalString,
   HF_PRICE_GUARD: bool(true),
 
+  RUNWARE_API_BASE_URL: z.url().default("https://api.runware.ai/v1"),
+  RUNWARE_API_KEY: optionalString,
+
   CREDIT_USD_VALUE: z.coerce.number().positive().default(0.01),
   CREDIT_MARKUP: z.coerce.number().min(1).default(2),
   RUN_TIMEOUT_MINUTES: z.coerce.number().int().min(5).default(30),

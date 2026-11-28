@@ -34,6 +34,7 @@ export class PlatformNotConfiguredError extends Error {
 
 const OPERATOR_NAMES: Record<ProviderId, { name: string; key: string }> = {
   higgsfield: { name: "Higgsfield", key: "HF_CREDENTIALS" },
+  runware: { name: "Runware", key: "RUNWARE_API_KEY" },
 }
 
 /**

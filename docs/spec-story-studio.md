@@ -13,7 +13,7 @@ Conferida contra o código em 2026-11-28. Resultado por pacote:
 | P1 camada de provedor | **Concluído** (4.4) | nada |
 | P3 dados de histórias | **Concluído** (6.1) | nada |
 | P0 testes manuais | Não | chaves da Runware e da ElevenLabs, criadas pelo dono do produto |
-| P2 adaptador Runware | Parcial | o cliente e os uploads próprios (5.4) podem ser feitos com o mock; o mapeador final depende de S1 e S5 |
+| P2 adaptador Runware | **Concluído contra o mock** (5.6) | confirmar com chave real os itens de 5.6 |
 | P4 painel do plano | Depois de P2 e P3 | a redação do bloco de papéis depende de S1 |
 | P5 Voice Studio | Depois de P1 e P3 | decisão D4 (preço) e S7 |
 | P6 áudio no vídeo | Não | S2, S3 e S4 escolhem o caminho |
@@ -236,6 +236,27 @@ Manter o caminho antigo enquanto o provedor ativo for o Higgsfield.
 - Envio com timeout simulado é resolvido pelo reconciliador sem cobrança dupla e sem reembolso indevido.
 - Teste de mapeador cobre os dois modos e a ordem das referências.
 - Novo mock `scripts/mock-runware.ts` para testes offline.
+
+### 5.6 Como ficou (implementado em 2026-11-28)
+
+- **Cliente e adaptador**: `lib/providers/runware/`. O `taskUUID` é um UUID v5 do id da geração, gravado antes do envio (`requestIdFor`); um envio sem resposta é resolvido pelo reconciliador perguntando à Runware: se a tarefa existe, finaliza; se não existe (`not_found`), falha e reembolsa uma vez. Nunca reenvia.
+- **Mídia local**: quando a API é remota e a URL é `localhost`, o adaptador sobe os bytes por `mediaStorage` e usa o `mediaUUID`.
+- **Modelo**: `seedance-2.5-runware` (aparece no seletor como "Seedance 2.5 · Runware"), bandeja única (`unifiedTray`). Só quadros → `frameImages` + `resolution`; qualquer referência, vídeo ou voz → tudo em `referenceImages`/`referenceVideos`/`referenceAudios`, com `width`/`height` da tabela e o bloco de papéis no prompt. O nome de uma mídia entra no bloco quando não parece nome de arquivo.
+- **Rascunho e final**: `draft: true` gera em 480p e guarda `providerMeta.draftId`; um envio com `fromDraft` (rascunho concluído, do mesmo usuário e modelo) vira `inputs.draftId` em 1080p ou 4K, com `parentGenerationId`, cobrado pela duração do rascunho.
+- **Preço**: tabela da Runware em `pricing-table.ts` (`runware:seedance-2.5/...`). Campos só de preço no corpo começam com `_` e o adaptador os remove. O custo real devolvido fica em `providerMeta.costUsd`.
+- **Uploads**: com R2, PUT pré-assinado direto no nosso bucket; sem R2 e com Higgsfield, o caminho antigo; sem os dois, `PUT /api/upload/local` assinado por nós. O `recordUpload` mede arquivos que já estão no nosso armazenamento sem copiar.
+- **Local**: `pnpm mock:runware` (porta 4020; `[fail]`, `[nsfw]`, `[slow]`, `[lost]` no prompt). O AppHost usa o mock, ou a API real se `Parameters:runware-api-key` estiver nos user secrets.
+
+A confirmar com chave real (entram no P0):
+
+| # | O quê |
+|---|---|
+| R1 | Tabela de `width` × `height` (lida de um resumo da página) |
+| R2 | Se o rascunho aceita tamanhos além de 854 × 480 |
+| R3 | Se o final custa a tarifa cheia da resolução (hoje cobramos assim) |
+| R4 | Código de erro de moderação e de tarefa desconhecida no `getResponse` |
+| R5 | Formato exato do corpo do webhook |
+| R6 | Se a `getResponse` de uma tarefa aceita e ainda não iniciada vem vazia (tratamos como `queued`) |
 
 ## 6. P3: modelo de dados de histórias
 

@@ -319,8 +319,52 @@ export const PLACEHOLDER_PRICING: PricingTable = {
   }),
 }
 
-/** Static table: estimate-derived rules (if synced) over placeholders. */
+/*
+ * Runware list prices for Seedance 2.5, USD per second of returned video
+ * (https://runware.ai/docs/models/bytedance-seedance-2-5/schema.json,
+ * `x-pricing`, read 2026-11-28): text/image to video 480p 0.10366, 720p
+ * 0.23305, 1080p 0.61354, 4K 0.92129; video to video 480p 0.1313, 720p
+ * 0.2953, 1080p 0.73415, 4K 1.13692. Keys are `runware:` + the mapper's path;
+ * `_resolution`, `_videoInput` and `_billedSeconds` are pricing-only body
+ * fields the adapter strips. Video input uses the highest of the four
+ * video-to-video ratios (1.267) so no resolution is undercharged.
+ * Assumptions to check (spec P0, S5): a draft costs the 480p rate and a
+ * finalize costs the full target rate.
+ */
+const RUNWARE_SEEDANCE_480 = 0.10366
+const RUNWARE_SEEDANCE_RES = {
+  "480p": 1,
+  "720p": round5(0.23305 / RUNWARE_SEEDANCE_480),
+  "1080p": round5(0.61354 / RUNWARE_SEEDANCE_480),
+  "4k": round5(0.92129 / RUNWARE_SEEDANCE_480),
+}
+const RUNWARE_PRICING: PricingTable = {
+  "runware:seedance-2.5/generate": described({
+    usd: RUNWARE_SEEDANCE_480,
+    per: "second",
+    factors: {
+      _resolution: RUNWARE_SEEDANCE_RES,
+      _videoInput: { true: round5(0.1313 / RUNWARE_SEEDANCE_480) },
+    },
+  }),
+  "runware:seedance-2.5/draft": described({
+    usd: RUNWARE_SEEDANCE_480,
+    per: "second",
+    factors: {
+      _videoInput: { true: round5(0.1313 / RUNWARE_SEEDANCE_480) },
+    },
+  }),
+  "runware:seedance-2.5/finalize": described({
+    usd: RUNWARE_SEEDANCE_480,
+    per: "second",
+    field: "_billedSeconds",
+    factors: { resolution: RUNWARE_SEEDANCE_RES },
+  }),
+}
+
+/** Static table: estimate-derived rules (if synced) over placeholders, plus other providers. */
 export const PRICING_TABLE: PricingTable = {
   ...PLACEHOLDER_PRICING,
   ...(generated as PricingTable),
+  ...RUNWARE_PRICING,
 }
