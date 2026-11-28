@@ -8,6 +8,7 @@ const CONTENT_TYPES = new Set([
   "image/gif",
   "audio/wav",
   "audio/x-wav",
+  "audio/mpeg",
   "video/mp4",
 ])
 
@@ -21,7 +22,7 @@ export type UploadTicket = {
 export function requireUploadContentType(value: unknown): string {
   if (typeof value !== "string" || !CONTENT_TYPES.has(value)) {
     throw new Error(
-      "Unsupported file type. Use JPEG, PNG, WebP, GIF, MP4, or WAV."
+      "Unsupported file type. Use JPEG, PNG, WebP, GIF, MP4, WAV or MP3."
     )
   }
   return value

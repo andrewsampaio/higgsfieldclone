@@ -5,6 +5,8 @@ export class FakeRunware {
   tasks = new Map<string, Record<string, unknown>>()
   results = new Map<string, Record<string, unknown>>()
   submits: Record<string, unknown>[] = []
+  /** Media stored through mediaStorage, by the mediaUUID handed back. */
+  media = new Map<string, string>()
   /** Next submit: accepted, rejected with a status, or lost on the network. */
   next: "ok" | "network" | number = "ok"
 
@@ -46,6 +48,10 @@ export class FakeRunware {
         this.tasks.set(id, task)
         this.submits.push(task)
         data.push({ taskType: "videoInference", taskUUID: id })
+      } else if (task.taskType === "mediaStorage") {
+        const mediaUUID = `media-${this.media.size + 1}`
+        this.media.set(mediaUUID, String(task.media).slice(0, 40))
+        data.push({ taskType: "mediaStorage", taskUUID: id, mediaUUID })
       } else if (task.taskType === "getResponse") {
         const result = this.results.get(id)
         if (result?.status === "error") errors.push(result)

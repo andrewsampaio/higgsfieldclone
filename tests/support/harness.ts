@@ -61,6 +61,8 @@ export async function clearDatabase(): Promise<void> {
     "sets",
     "stories",
     "shots",
+    "voices",
+    "voice_consents",
     "rate_limits",
     "provider_webhook_events",
     "stripe_events",

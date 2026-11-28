@@ -23,7 +23,7 @@ import { buildShotPlane } from "./plane"
  * draft or not, and the resolution.
  */
 export async function shotSubmitInput(userId: ObjectId, shotId: string) {
-  const { shots, stories, characters, sets } = await collections()
+  const { shots, stories, characters, sets, voices } = await collections()
   const shot = await shots.findOne({ _id: objectIdOrNotFound(shotId), userId })
   if (!shot) throw new NotFoundError("Shot not found.")
   const story = await stories.findOne({ _id: shot.storyId, userId })
@@ -37,11 +37,17 @@ export async function shotSubmitInput(userId: ObjectId, shotId: string) {
       ? shots.findOne({ userId, storyId: story._id, order: shot.order - 1 })
       : null,
   ])
+  const voiceIds = cast.flatMap((character) =>
+    character.voiceId ? [character.voiceId] : []
+  )
   const plane = buildShotPlane({
     story,
     shot,
     characters: cast,
     sets: places,
+    voices: voiceIds.length
+      ? await voices.find({ userId, _id: { $in: voiceIds } }).toArray()
+      : [],
     ...(previous ? { previous } : {}),
   })
   if (!plane.prompt.trim())

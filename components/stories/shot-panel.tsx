@@ -25,6 +25,7 @@ import type {
 import { extractLastFrame } from "@/lib/studio/last-frame"
 import { uploadAsset, type AssetLibraryItem } from "@/lib/studio/uploads"
 import { cn } from "@/lib/utils"
+import { LineAudio } from "@/components/voice/line-audio"
 
 const POLL_MS = 3500
 
@@ -119,6 +120,12 @@ export function ShotPanel({
   const cast = characters.filter((c) => story.characterIds.includes(c.id))
   const places = sets.filter((s) => story.setIds.includes(s.id))
   const onScreen = cast.filter((c) => draft.characterIds.includes(c.id))
+  // Spoken length plus half a second at each end decides the shot length.
+  const spokenSeconds = shot.lines.reduce(
+    (sum, line) =>
+      sum + (line.audio?.convertedSec ?? line.audio?.recordingSec ?? 0),
+    0
+  )
 
   // Prices and the assembled prompt, refreshed whenever the saved shot changes.
   useEffect(() => {
@@ -339,56 +346,88 @@ export function ShotPanel({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-xs text-muted-foreground">Lines</legend>
         {draft.lines.map((line, index) => (
-          <div key={index} className="flex items-start gap-2">
-            <select
-              aria-label="Who says it"
-              value={line.characterId}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  lines: draft.lines.map((item, i) =>
-                    i === index
-                      ? { ...item, characterId: e.target.value }
-                      : item
-                  ),
-                })
+          <div key={index} className="flex flex-col gap-1.5">
+            <div className="flex items-start gap-2">
+              <select
+                aria-label="Who says it"
+                value={line.characterId}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    lines: draft.lines.map((item, i) =>
+                      i === index
+                        ? { ...item, characterId: e.target.value }
+                        : item
+                    ),
+                  })
+                }
+                className="h-9 rounded-lg border border-hairline bg-surface px-2 text-sm text-foreground"
+              >
+                {onScreen.map((character) => (
+                  <option key={character.id} value={character.id}>
+                    {character.name}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label="Line"
+                value={line.text}
+                maxLength={600}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    lines: draft.lines.map((item, i) =>
+                      i === index ? { ...item, text: e.target.value } : item
+                    ),
+                  })
+                }
+              />
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Remove line"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    lines: draft.lines.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                <Trash2 />
+              </Button>
+            </div>
+            <LineAudio
+              shotId={shot.id}
+              index={index}
+              line={shot.lines[index] ?? line}
+              speaker={cast.find((c) => c.id === line.characterId)}
+              saved={
+                shot.lines[index]?.characterId === line.characterId &&
+                shot.lines[index]?.text === line.text
               }
-              className="h-9 rounded-lg border border-hairline bg-surface px-2 text-sm text-foreground"
-            >
-              {onScreen.map((character) => (
-                <option key={character.id} value={character.id}>
-                  {character.name}
-                </option>
-              ))}
-            </select>
-            <Input
-              aria-label="Line"
-              value={line.text}
-              maxLength={600}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  lines: draft.lines.map((item, i) =>
-                    i === index ? { ...item, text: e.target.value } : item
-                  ),
-                })
-              }
+              library={library}
+              onShotChange={onShotChange}
             />
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Remove line"
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  lines: draft.lines.filter((_, i) => i !== index),
-                })
-              }
-            >
-              <Trash2 />
-            </Button>
           </div>
         ))}
+        {spokenSeconds > 0 ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="self-start"
+            onClick={() =>
+              setDraft({
+                ...draft,
+                durationSec: Math.min(
+                  30,
+                  Math.max(4, Math.ceil(spokenSeconds + 1))
+                ),
+              })
+            }
+          >
+            Fit to the lines ({Math.ceil(spokenSeconds + 1)} s)
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"

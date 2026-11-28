@@ -4,6 +4,8 @@ import { useState } from "react"
 import type { FormEvent, ReactElement } from "react"
 import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react"
 
+import { assignVoiceAction } from "@/app/actions/voices"
+import { VoicesPanel } from "@/components/voice/voices-panel"
 import {
   createCharacterAction,
   createSetAction,
@@ -26,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input"
 import type { CharacterView, SetView } from "@/lib/stories/view"
 import { uploadAsset, type AssetLibraryItem } from "@/lib/studio/uploads"
+import type { VoiceView } from "@/lib/voice/voices"
 
 type Kind = "character" | "set"
 type Entry = CharacterView | SetView
@@ -194,20 +197,24 @@ function CastDialog({
 export function CastPanel({
   characters,
   sets,
+  voices,
   castIds,
   setIds,
   library,
   onCharactersChange,
   onSetsChange,
+  onVoicesChange,
   onCastChange,
 }: {
   characters: CharacterView[]
   sets: SetView[]
+  voices: VoiceView[]
   castIds: string[]
   setIds: string[]
   library: AssetLibraryItem[]
   onCharactersChange: (next: CharacterView[]) => void
   onSetsChange: (next: SetView[]) => void
+  onVoicesChange: (next: VoiceView[]) => void
   onCastChange: (next: { characterIds?: string[]; setIds?: string[] }) => void
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -280,6 +287,33 @@ export function CastPanel({
                 <div className="truncate text-xs text-muted-foreground">
                   {entry.profile || "No description yet"}
                 </div>
+                {kind === "character" ? (
+                  <select
+                    aria-label={`${entry.name}'s voice`}
+                    value={(entry as CharacterView).voiceId ?? ""}
+                    onChange={async (event) => {
+                      const voiceId = event.target.value || null
+                      setError(null)
+                      const result = await assignVoiceAction(entry.id, voiceId)
+                      if (!result.ok) return setError(result.error)
+                      onEntries(
+                        entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, voiceId: voiceId ?? undefined }
+                            : item
+                        )
+                      )
+                    }}
+                    className="mt-1 h-7 w-full rounded-md border border-hairline bg-panel px-1 text-xs text-foreground"
+                  >
+                    <option value="">No voice</option>
+                    {voices.map((voice) => (
+                      <option key={voice.id} value={voice.id}>
+                        {voice.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
               </div>
               <CastDialog
                 kind={kind}
@@ -333,6 +367,11 @@ export function CastPanel({
         (next) => onCharactersChange(next as CharacterView[]),
         (ids) => onCastChange({ characterIds: ids })
       )}
+      <VoicesPanel
+        voices={voices}
+        library={library}
+        onChange={onVoicesChange}
+      />
       {section(
         "set",
         sets,

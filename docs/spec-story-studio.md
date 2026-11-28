@@ -619,6 +619,17 @@ A duração do plano passa a ser calculada: soma das falas mais 0,5 s de margem 
 - Clonagem sem consentimento registrado é recusada no servidor.
 - Mock `scripts/mock-elevenlabs.ts` para testes offline.
 
+### 8.7 Como ficou (as-built)
+
+- **Provedor**: `lib/providers/elevenlabs` (`client.ts` + `index.ts`). A ElevenLabs responde de forma síncrona; o `submit` devolve `in_progress` com um `run` que o `submit` comum executa depois da resposta (`after()` do Next). O resultado vai para `provider-results/elevenlabs/<id>.mp3` (ou um objeto de erro) e o `status` lê o armazenamento; o `finalize` segue sendo o único caminho para o estado terminal, com reembolso em falha.
+- **Catálogo**: `generation/catalog/models/elevenlabs-voice.ts`, oculto do seletor (`voice-changer` com `eleven_multilingual_sts_v2`, `text-to-speech`, `audio-isolation`). Preço em `pricing-table.ts`: US$ 0,12/min de áudio de entrada (conversão e isolamento) e US$ 0,08 por 1.000 caracteres (texto para fala). A duração vem de `lib/storage/probe.ts` (WAV e MP3) no servidor. Isso responde D4 de forma provisória: preço de lista convertido pela margem padrão.
+- **Vozes** (`lib/voice/voices.ts`, coleção `voices`): da biblioteca da ElevenLabs (a amostra é copiada para os uploads do usuário como "Voice sample · X") ou clonadas. A clonagem exige `{statement, subjectName, accepted: true}`; o consentimento é gravado em `voice_consents` com data e IP antes da chamada, e o servidor recusa sem ele. Vozes desenhadas por descrição ficam para depois.
+- **Áudio das falas**: fica na própria fala do plano (`lines[i].audio = {recordingUrl, recordingSec, conversionId, convertedUrl, convertedSec}`), não numa coleção `AudioTakeDoc` separada; basta para um take de áudio por fala. Editar o texto ou o personagem descarta o áudio daquela fala.
+- **Interface**: gravador no navegador (`components/voice/recorder.tsx`: MediaRecorder → WAV 16-bit mono → upload), "Usar um arquivo", "Aplicar a voz de X" (conversão) ou "Ler na voz de X" (texto para fala, quando não há gravação), as duas versões lado a lado e o painel "Voices" na coluna do elenco, com um seletor de voz por personagem. O botão "Fit to the lines" ajusta a duração do plano para a soma das falas + 1 s, entre 4 e 30 s; a convertida tem prioridade sobre a gravação.
+- **Plano**: `buildShotPlane` usa o áudio convertido como `@Audio` com a instrução de sincronia labial (caminho A da seção 9.4).
+- **Ainda não feito**: dividir uma gravação única em várias falas; transcrever depois da conversão e avisar se divergir do texto (o cliente já tem `transcribe`, com tempos por palavra, usado no P6).
+- **Testes**: `tests/voice.test.ts` (consentimento, conversão com débito e reembolso, texto para fala, fala para plano) contra `FakeElevenLabs`; `scripts/mock-elevenlabs.ts` sobe na porta 4030 pelo AppHost quando não há `Parameters:elevenlabs-api-key`.
+
 ## 9. P6: áudio como referência do vídeo
 
 ### 9.1 Como o áudio entra no pedido

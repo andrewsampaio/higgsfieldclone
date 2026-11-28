@@ -454,6 +454,15 @@ export async function updateShot(
       })),
     input.setId === undefined ? shot.setId?.toHexString() : input.setId
   )
+  // A line keeps its audio while its speaker and words stay the same.
+  const lines = cast.lines.map((line, index) => {
+    const before = shot.lines[index]
+    return before?.audio &&
+      before.characterId.equals(line.characterId) &&
+      before.text === line.text
+      ? { ...line, audio: before.audio }
+      : line
+  })
   const unset = {
     ...(input.camera === "" ? { camera: "" as const } : {}),
     ...(cast.setId ? {} : { setId: "" as const }),
@@ -467,7 +476,7 @@ export async function updateShot(
         ...(input.transition ? { transition: input.transition } : {}),
         ...(input.camera ? { camera: input.camera } : {}),
         characterIds: cast.characterIds,
-        lines: cast.lines,
+        lines,
         ...(cast.setId ? { setId: cast.setId } : {}),
         updatedAt: new Date(),
       },
@@ -535,6 +544,96 @@ export async function reorderShots(
       .sort({ order: 1 })
       .toArray()
     return after.map(toShotView)
+  })
+}
+
+/* ── A line's audio ───────────────────────────────────────────────────── */
+
+async function ownShotLine(userId: ObjectId, shotId: string, index: number) {
+  const { shots } = await collections()
+  const shot = await shots.findOne({ _id: objectIdOrNotFound(shotId), userId })
+  if (!shot) throw new NotFoundError("Shot not found.")
+  const line = Number.isInteger(index) ? shot.lines[index] : undefined
+  if (!line) throw new NotFoundError("Line not found.")
+  return { shot, line }
+}
+
+async function saveLineAudio(
+  userId: ObjectId,
+  shot: ShotDoc,
+  index: number,
+  audio: ShotDoc["lines"][number]["audio"]
+): Promise<ShotView> {
+  const { shots } = await collections()
+  const updated = await shots.findOneAndUpdate(
+    { _id: shot._id, userId },
+    audio
+      ? { $set: { [`lines.${index}.audio`]: audio, updatedAt: new Date() } }
+      : {
+          $unset: { [`lines.${index}.audio`]: "" },
+          $set: { updatedAt: new Date() },
+        },
+    { returnDocument: "after" }
+  )
+  if (!updated) throw new NotFoundError("Shot not found.")
+  return toShotView(updated)
+}
+
+/** The human recording of a line (an audio file the user owns), or none. */
+export async function setLineRecording(
+  userId: ObjectId,
+  shotId: string,
+  index: number,
+  recordingUrl: string | null
+): Promise<ShotView> {
+  const { shot } = await ownShotLine(userId, shotId, index)
+  if (!recordingUrl) return saveLineAudio(userId, shot, index, undefined)
+  const [item] = await resolveOwnedMedia(userId, [
+    { role: "audio", url: recordingUrl },
+  ])
+  if (item!.kind !== "audio")
+    throw new UserFacingError("A recording is an audio file.", "WRONG_KIND")
+  // A new recording replaces any earlier conversion.
+  return saveLineAudio(userId, shot, index, {
+    recordingUrl: item!.displayUrl,
+    ...(item!.durationSec ? { recordingSec: item!.durationSec } : {}),
+  })
+}
+
+/** Use a finished voice generation (voice changer or text to speech) as the line's audio. */
+export async function attachLineConversion(
+  userId: ObjectId,
+  shotId: string,
+  index: number,
+  generationId: string
+): Promise<ShotView> {
+  const { shot, line } = await ownShotLine(userId, shotId, index)
+  const { generations } = await collections()
+  const generation = await generations.findOne({
+    _id: objectIdOrNotFound(generationId),
+    userId,
+  })
+  if (
+    !generation ||
+    (generation.modelId !== "voice-changer" &&
+      generation.modelId !== "text-to-speech")
+  )
+    throw new NotFoundError("Voice take not found.")
+  const output = generation.outputs.find((item) => item.kind === "audio")
+  if (generation.status !== "completed" || !output)
+    throw new UserFacingError("That voice take isn't finished yet.", "NOT_DONE")
+  return saveLineAudio(userId, shot, index, {
+    ...(line.audio?.recordingUrl
+      ? {
+          recordingUrl: line.audio.recordingUrl,
+          ...(line.audio.recordingSec
+            ? { recordingSec: line.audio.recordingSec }
+            : {}),
+        }
+      : {}),
+    convertedUrl: output.url,
+    ...(output.durationSec ? { convertedSec: output.durationSec } : {}),
+    conversionId: generation._id,
   })
 }
 

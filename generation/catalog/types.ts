@@ -56,7 +56,7 @@ export type PlatformPaths = {
 }
 
 /** Generation providers the server can send a request to. */
-export type ProviderId = "higgsfield" | "runware"
+export type ProviderId = "higgsfield" | "runware" | "elevenlabs"
 
 /** What a model's mapper builds: the provider's endpoint path and JSON body. */
 export type PlatformCall = { path: string; body: Record<string, unknown> }
@@ -93,6 +93,11 @@ export type ModelEntry = {
    * the mix is sent.
    */
   unifiedTray?: boolean
+  /**
+   * Not offered in pickers or the surface nav: used only where the studio
+   * supplies what the generic UI can't (a character's voice).
+   */
+  hidden?: boolean
   /** Brand file name in /public/model-icons (without .svg). */
   icon?: string
   /** Picker order, lower first. Unset sorts last. */
@@ -127,4 +132,6 @@ export type GenerationPlane = {
    * finished draft the user owns; the browser can't name a provider id.
    */
   draft?: { id: string; seconds: number }
+  /** The provider's id for the user's chosen voice. Set by the server only. */
+  voice?: { providerVoiceId: string }
 }

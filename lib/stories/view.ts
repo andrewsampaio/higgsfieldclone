@@ -7,6 +7,7 @@ export interface CharacterView {
   name: string
   profile: string
   images: { url: string; isSheet: boolean }[]
+  voiceId?: string
   updatedAt: number
 }
 
@@ -35,7 +36,17 @@ export interface ShotView {
   order: number
   action: string
   camera?: string
-  lines: { characterId: string; text: string }[]
+  lines: {
+    characterId: string
+    text: string
+    audio?: {
+      recordingUrl?: string
+      recordingSec?: number
+      convertedUrl?: string
+      convertedSec?: number
+      conversionId?: string
+    }
+  }[]
   characterIds: string[]
   setId?: string
   durationSec: number

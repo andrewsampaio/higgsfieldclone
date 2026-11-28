@@ -5,6 +5,7 @@ import { StoryEditor } from "@/components/stories/story-editor"
 import { currentUser } from "@/lib/auth/session"
 import { listCharacters, listSets } from "@/lib/stories/cast"
 import { getStory } from "@/lib/stories/stories"
+import { listVoices } from "@/lib/voice/voices"
 
 export const metadata: Metadata = { title: "Story" }
 
@@ -19,11 +20,17 @@ export default async function StoryPage({
   // Someone else's (or a missing) story is simply "not found".
   const story = await getStory(user.objectId, id).catch(() => null)
   if (!story) notFound()
-  const [characters, sets] = await Promise.all([
+  const [characters, sets, voices] = await Promise.all([
     listCharacters(user.objectId),
     listSets(user.objectId),
+    listVoices(user.objectId),
   ])
   return (
-    <StoryEditor initial={story} allCharacters={characters} allSets={sets} />
+    <StoryEditor
+      initial={story}
+      allCharacters={characters}
+      allSets={sets}
+      allVoices={voices}
+    />
   )
 }

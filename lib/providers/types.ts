@@ -17,6 +17,11 @@ export const PLATFORM_TERMINAL: ReadonlySet<string> = new Set([
 export type QueuedRequest = {
   status: string
   requestId: string
+  /**
+   * Work a synchronous provider still has to do. submit.ts runs it after
+   * the response, then finalizes the generation.
+   */
+  run?: () => Promise<void>
 }
 
 export type PlatformArtifact = {

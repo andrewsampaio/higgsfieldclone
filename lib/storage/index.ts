@@ -1,11 +1,12 @@
 import "server-only"
 
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, normalize, sep } from "node:path"
 
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3"
@@ -156,6 +157,20 @@ export function ownKeyFor(url: string): string | undefined {
   if (!url.startsWith(base)) return undefined
   const key = decodeURIComponent(url.slice(base.length))
   return /^[A-Za-z0-9/_.-]+$/.test(key) && !key.includes("..") ? key : undefined
+}
+
+/** True when a stored object exists. */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    if (storageDriver() === "r2")
+      await r2().send(
+        new HeadObjectCommand({ Bucket: env().R2_BUCKET!, Key: key })
+      )
+    else await stat(localPathFor(key))
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Read a stored object, failing past `maxBytes`. */

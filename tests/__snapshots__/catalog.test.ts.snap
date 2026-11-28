@@ -1449,6 +1449,41 @@ exports[`toPlatform: every model and input mode > soul-cinema > text 1`] = `
 }
 `;
 
+exports[`toPlatform: every model and input mode > text-to-speech > a line 1`] = `
+{
+  "body": {
+    "_characters": 42,
+    "model_id": "eleven_multilingual_v2",
+    "text": "Nossa! Isso mudaria bastante minha rotina.",
+    "voice_id": "voice-1",
+  },
+  "path": "text-to-speech",
+  "provider": "elevenlabs",
+}
+`;
+
+exports[`toPlatform: every model and input mode > voice-changer > recording into a voice 1`] = `
+{
+  "body": {
+    "audio_url": "https://media.example.com/audio-1.mp3",
+    "remove_background_noise": true,
+    "voice_id": "voice-1",
+  },
+  "path": "voice-changer",
+  "provider": "elevenlabs",
+}
+`;
+
+exports[`toPlatform: every model and input mode > voice-isolation > recording 1`] = `
+{
+  "body": {
+    "audio_url": "https://media.example.com/audio-1.mp3",
+  },
+  "path": "audio-isolation",
+  "provider": "elevenlabs",
+}
+`;
+
 exports[`toPlatform: every model and input mode > wan-2.6 > start frame with audio 1`] = `
 {
   "body": {

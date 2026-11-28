@@ -20,6 +20,7 @@
     "pricing:sync": "tsx --conditions=react-server scripts/sync-pricing.ts",
     "mock:higgsfield": "tsx scripts/mock-higgsfield.ts",
     "mock:runware": "tsx scripts/mock-runware.ts",
+    "mock:elevenlabs": "tsx scripts/mock-elevenlabs.ts",
     "email:dev": "email dev --dir emails",
     "db:dev": "tsx scripts/dev-mongo.ts"
   },

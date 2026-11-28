@@ -4,6 +4,7 @@ import type {
   SetDoc,
   ShotDoc,
   StoryDoc,
+  VoiceDoc,
 } from "@/lib/db/collections"
 
 /**
@@ -29,6 +30,8 @@ export function buildShotPlane(input: {
   characters: CharacterDoc[]
   sets: SetDoc[]
   previous?: ShotDoc
+  /** The voices of the characters on screen, for timbre samples. */
+  voices?: VoiceDoc[]
 }): ShotPlane {
   const { story, shot, previous } = input
   const byId = <T extends { _id: { equals(other: unknown): boolean } }>(
@@ -94,6 +97,37 @@ export function buildShotPlane(input: {
       url: image.url,
       name: `the ${set!.name} location`,
     })
+  // Speech (spec 9.4, path A): a line's audio in the speaker's voice drives
+  // the words and lip sync. A speaker with no line audio but a voice gets
+  // that voice's sample as a timbre reference.
+  const spoken = shot.lines.filter((line) => line.audio?.convertedUrl)
+  shot.lines.forEach((line, index) => {
+    const speaker = byId(input.characters, line.characterId)
+    if (!speaker || !line.audio?.convertedUrl) return
+    media.push({
+      role: "audio",
+      url: line.audio.convertedUrl,
+      name: `${speaker.name}'s exact speech for line ${index + 1}`,
+    })
+  })
+  for (const character of onScreen) {
+    if (spoken.some((line) => line.characterId.equals(character._id))) continue
+    if (!shot.lines.some((line) => line.characterId.equals(character._id)))
+      continue
+    const voice = character.voiceId
+      ? input.voices?.find((doc) => doc._id.equals(character.voiceId))
+      : undefined
+    if (voice?.sampleUrl)
+      media.push({
+        role: "audio",
+        url: voice.sampleUrl,
+        name: `a sample of ${character.name}'s voice`,
+      })
+  }
+  if (spoken.length)
+    parts.push(
+      "Lip-sync each speaker to their speech audio exactly. Do not change the words or the timing."
+    )
   for (const extra of shot.extraMedia)
     media.push({
       role: extra.role,

@@ -362,9 +362,35 @@ const RUNWARE_PRICING: PricingTable = {
   }),
 }
 
+/*
+ * ElevenLabs API list prices (https://elevenlabs.io/pricing/api, read
+ * 2026-11-28): voice changer and voice isolation $0.12 per minute of audio
+ * processed; text to speech $0.08 per 1,000 characters (v3, Multilingual v2;
+ * Flash is $0.04, priced here at the higher rate). Billed on the input
+ * recording's length, or on `_characters` for text to speech.
+ */
+const ELEVENLABS_PRICING: PricingTable = {
+  "elevenlabs:voice-changer": described({
+    usd: 0.12 / 60,
+    per: "second",
+    unitsFromRole: "audio",
+  }),
+  "elevenlabs:audio-isolation": described({
+    usd: 0.12 / 60,
+    per: "second",
+    unitsFromRole: "audio",
+  }),
+  "elevenlabs:text-to-speech": described({
+    usd: 0.08 / 1000,
+    per: "second",
+    field: "_characters",
+  }),
+}
+
 /** Static table: estimate-derived rules (if synced) over placeholders, plus other providers. */
 export const PRICING_TABLE: PricingTable = {
   ...PLACEHOLDER_PRICING,
   ...(generated as PricingTable),
   ...RUNWARE_PRICING,
+  ...ELEVENLABS_PRICING,
 }

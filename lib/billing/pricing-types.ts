@@ -26,6 +26,11 @@ export type PriceRule = {
    * Unknown input lengths count as `maxSeconds`.
    */
   inputVideo?: { roles: MediaRole[]; rate: number; maxSeconds: number }
+  /**
+   * Bill on the length of the first input in this role (e.g. an audio clip
+   * converted to another voice), capped at `defaultUnits` (default 300 s).
+   */
+  unitsFromRole?: MediaRole
   /** A flat charge per media item beyond the included count (e.g. extra references). */
   perItem?: { role: MediaRole; included: number; usd: number }
   /**

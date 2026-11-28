@@ -8,11 +8,13 @@ import {
   fromPrice,
   priceFor,
   priceKey,
+  quoteRequest,
   roundCredits,
   toCreditTable,
   tryPriceFor,
 } from "@/lib/billing/price"
 import { PLACEHOLDER_PRICING, PRICING_TABLE } from "@/lib/billing/pricing-table"
+import { toPlatform } from "@/generation/to-platform"
 
 const config = { markup: 2, creditUsd: 0.01 }
 const table = toCreditTable(PRICING_TABLE, config)
@@ -148,11 +150,40 @@ describe("priceFor", () => {
     ).toThrow(/duration/)
   })
 
-  it("has a price for every catalog model", () => {
+  it("has a price for every model in the pickers", () => {
     const missing = MODELS.filter(
-      (model) => fromPrice(model.id, table) === null
+      (model) => !model.hidden && fromPrice(model.id, table) === null
     ).map((model) => model.id)
     expect(missing).toEqual([])
+  })
+
+  it("prices voice tools on the recording's length and text on its characters", () => {
+    const recording: MediaItem = {
+      id: "r",
+      role: "audio",
+      kind: "audio",
+      url: "https://example.com/line.wav",
+      durationSec: 41.2,
+    }
+    const voice = { providerVoiceId: "v" }
+    const changer = toPlatform({
+      model: "voice-changer",
+      prompt: { text: "" },
+      media: { audio: [recording] },
+      settings: { removeBackgroundNoise: true },
+      voice,
+    })
+    // $0.12/min = $0.002/s × 42 s × 2 / $0.01 = 16.8 → 17.
+    expect(quoteRequest(changer, [recording], table).credits).toBe(17)
+    const speech = toPlatform({
+      model: "text-to-speech",
+      prompt: { text: "x".repeat(500) },
+      media: {},
+      settings: { model: "eleven_multilingual_v2" },
+      voice,
+    })
+    // $0.08 per 1,000 characters × 500 × 2 / $0.01 = 8.
+    expect(quoteRequest(speech, [], table).credits).toBe(8)
   })
 
   it("has a rule for every endpoint a model can reach", () => {

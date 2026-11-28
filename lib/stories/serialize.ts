@@ -15,6 +15,7 @@ export function toCharacterView(doc: CharacterDoc): CharacterView {
     name: doc.name,
     profile: doc.profile,
     images: doc.images.map(({ url, isSheet }) => ({ url, isSheet })),
+    ...(doc.voiceId ? { voiceId: doc.voiceId.toHexString() } : {}),
     updatedAt: doc.updatedAt.getTime(),
   }
 }
@@ -52,6 +53,27 @@ export function toShotView(doc: ShotDoc): ShotView {
     lines: doc.lines.map((line) => ({
       characterId: line.characterId.toHexString(),
       text: line.text,
+      ...(line.audio
+        ? {
+            audio: {
+              ...(line.audio.recordingUrl
+                ? { recordingUrl: line.audio.recordingUrl }
+                : {}),
+              ...(line.audio.recordingSec
+                ? { recordingSec: line.audio.recordingSec }
+                : {}),
+              ...(line.audio.convertedUrl
+                ? { convertedUrl: line.audio.convertedUrl }
+                : {}),
+              ...(line.audio.convertedSec
+                ? { convertedSec: line.audio.convertedSec }
+                : {}),
+              ...(line.audio.conversionId
+                ? { conversionId: line.audio.conversionId.toHexString() }
+                : {}),
+            },
+          }
+        : {}),
     })),
     characterIds: doc.characterIds.map((id) => id.toHexString()),
     ...(doc.setId ? { setId: doc.setId.toHexString() } : {}),

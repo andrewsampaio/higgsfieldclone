@@ -59,6 +59,7 @@ export function toCreditTable(
         ...(rule.sourceLength ? { sourceLength: true } : {}),
         ...(rule.factors ? { factors: rule.factors } : {}),
         ...(rule.inputVideo ? { inputVideo: rule.inputVideo } : {}),
+        ...(rule.unitsFromRole ? { unitsFromRole: rule.unitsFromRole } : {}),
         ...(rule.perItem
           ? {
               perItem: {
@@ -76,7 +77,13 @@ export function toCreditTable(
 
 type Unitized = Pick<
   PriceRule,
-  "per" | "field" | "defaultUnits" | "sourceLength" | "factors" | "inputVideo"
+  | "per"
+  | "field"
+  | "defaultUnits"
+  | "sourceLength"
+  | "factors"
+  | "inputVideo"
+  | "unitsFromRole"
 >
 
 type Units = {
@@ -98,6 +105,13 @@ function generatedUnits(
     fromSource: false,
   })
   if (rule.per === "request") return plain(1)
+  if (rule.unitsFromRole) {
+    const cap = rule.defaultUnits ?? 300
+    const input = media.find((item) => item.role === rule.unitsFromRole)
+    return input?.durationSec && input.durationSec > 0
+      ? plain(Math.min(cap, Math.max(1, Math.ceil(input.durationSec))))
+      : { units: cap, provisional: true, fromSource: false }
+  }
   const field =
     rule.field ?? (rule.per === "second" ? "duration" : "batch_size")
   const raw = body[field]

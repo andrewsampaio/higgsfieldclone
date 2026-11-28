@@ -29,6 +29,16 @@ var mockRunware = useRealRunware
         .WithPnpm()
         .WithHttpEndpoint(port: 4020, env: "MOCK_RUNWARE_PORT", isProxied: false);
 
+// ElevenLabs: the real API when a key is in the user secrets
+// (`dotnet user-secrets set Parameters:elevenlabs-api-key <key>`), else the mock.
+var useRealElevenLabs = !string.IsNullOrWhiteSpace(
+    builder.Configuration["Parameters:elevenlabs-api-key"]);
+var mockElevenLabs = useRealElevenLabs
+    ? null
+    : builder.AddJavaScriptApp("mock-elevenlabs", repoRoot, "mock:elevenlabs")
+        .WithPnpm()
+        .WithHttpEndpoint(port: 4030, env: "MOCK_ELEVENLABS_PORT", isProxied: false);
+
 // Creates indexes and seeds the Effects presets, then exits (scripts/db-init.ts).
 var dbInit = builder.AddJavaScriptApp("db-init", repoRoot, "db:init")
     .WithPnpm()
@@ -71,5 +81,13 @@ else
     web.WithEnvironment("RUNWARE_API_BASE_URL", mockRunware.GetEndpoint("http"))
         .WithEnvironment("RUNWARE_API_KEY", "mock")
         .WaitFor(mockRunware);
+
+if (mockElevenLabs is null)
+    web.WithEnvironment("ELEVENLABS_API_KEY",
+        builder.AddParameter("elevenlabs-api-key", secret: true));
+else
+    web.WithEnvironment("ELEVENLABS_API_BASE_URL", mockElevenLabs.GetEndpoint("http"))
+        .WithEnvironment("ELEVENLABS_API_KEY", "mock")
+        .WaitFor(mockElevenLabs);
 
 builder.Build().Run();

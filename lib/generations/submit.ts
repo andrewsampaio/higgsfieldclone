@@ -1,5 +1,6 @@
 import "server-only"
 
+import { after } from "next/server"
 import { ObjectId } from "mongodb"
 import { z } from "zod"
 
@@ -44,6 +45,8 @@ import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
 
 import { shotSubmitInput } from "@/lib/stories/shot-submit"
 
+import { finalizeGeneration } from "./finalize"
+
 import { resolveOwnedMedia } from "./media"
 import { toGenerationView } from "./serialize"
 import type { GenerationView } from "./view"
@@ -72,6 +75,8 @@ export const submitSchema = z.object({
    * from the shot (lib/stories/plane.ts); the client's are ignored.
    */
   shotId: z.string().optional(),
+  /** One of the user's voices, for voice models. */
+  voiceId: z.string().optional(),
 })
 
 export type SubmitInput = z.input<typeof submitSchema>
@@ -190,6 +195,9 @@ export async function submitGeneration(
   const draft = input.fromDraft
     ? await ownedDraft(user, model.id, input.fromDraft)
     : undefined
+  const voice = input.voiceId
+    ? await ownedVoice(user.objectId, input.voiceId)
+    : undefined
   let plane: GenerationPlane
   let request: PlatformRequest
   try {
@@ -200,6 +208,7 @@ export async function submitGeneration(
       media: groupMedia(media),
       settings: parseSettings(model, input.settings),
       ...(draft ? { draft: draft.plane } : {}),
+      ...(voice ? { voice } : {}),
     }
     // Paths and bodies come from the catalog, never from the client.
     request = toPlatform(plane)
@@ -324,6 +333,16 @@ export async function submitGeneration(
   return toGenerationView(await sendToPlatform(doc))
 }
 
+/** A voice the user owns, as the provider knows it. */
+async function ownedVoice(userId: ObjectId, id: string) {
+  const { voices } = await collections()
+  const voice = ObjectId.isValid(id)
+    ? await voices.findOne({ _id: new ObjectId(id), userId })
+    : null
+  if (!voice) throw new NotFoundError("Voice not found.")
+  return { providerVoiceId: voice.providerVoiceId }
+}
+
 /** A finished draft of this model that the user owns, ready to finalize. */
 async function ownedDraft(user: SessionUser, modelId: string, id: string) {
   const { generations } = await collections()
@@ -348,6 +367,31 @@ async function ownedDraft(user: SessionUser, modelId: string, id: string) {
       id: draftId,
       seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 5,
     },
+  }
+}
+
+/**
+ * A synchronous provider's work runs after the response (Next's `after`),
+ * then the generation is finalized. Outside a request (scripts) it runs
+ * detached. Errors are recorded by the provider and refunded by finalize.
+ */
+function runAfterResponse(id: ObjectId, run: () => Promise<void>) {
+  const work = async () => {
+    try {
+      await run()
+      await finalizeGeneration(id)
+    } catch (error) {
+      // The reconciler finishes or refunds anything left in flight.
+      console.error(
+        `[submit] deferred work failed for ${id.toHexString()}`,
+        error
+      )
+    }
+  }
+  try {
+    after(work)
+  } catch {
+    void work()
   }
 }
 
@@ -377,6 +421,7 @@ export async function sendToPlatform(
         webhookUrl: webhookUrlFor(providerId, id.toHexString()),
       }
     )
+    if (queued.run) runAfterResponse(id, queued.run)
     const status = queued.status === "in_progress" ? "in_progress" : "queued"
     const updated = await generations.findOneAndUpdate(
       { _id: id, status: "pending_submit" },

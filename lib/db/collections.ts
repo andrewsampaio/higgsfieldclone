@@ -270,6 +270,32 @@ export interface DevMailDoc {
   createdAt: Date
 }
 
+/* ── Voices (docs/spec-story-studio.md, P5) ─────────────────────────────── */
+
+export interface VoiceDoc {
+  _id: ObjectId
+  userId: ObjectId
+  name: string
+  source: "library" | "cloned"
+  provider: "elevenlabs"
+  providerVoiceId: string
+  /** A short sample (an upload the user owns): to listen to, and a timbre reference. */
+  sampleUrl?: string
+  /** Required for cloned voices. */
+  consentId?: ObjectId
+  createdAt: Date
+}
+
+/** The user's statement that they may clone a voice. */
+export interface VoiceConsentDoc {
+  _id: ObjectId
+  userId: ObjectId
+  statement: "own_voice" | "has_permission"
+  subjectName: string
+  acceptedAt: Date
+  ip?: string
+}
+
 /* ── Stories (docs/spec-story-studio.md, P3) ────────────────────────────── */
 
 /** An image the user owns (an upload or one of their outputs), by display URL. */
@@ -286,6 +312,8 @@ export interface CharacterDoc {
   profile: string
   /** Reference images; `isSheet` marks the character sheet. */
   images: (OwnedImage & { isSheet: boolean })[]
+  /** The voice the character speaks with. */
+  voiceId?: ObjectId
   createdAt: Date
   updatedAt: Date
 }
@@ -323,6 +351,17 @@ export interface StoryDoc {
 
 export type ShotTransition = "continuous" | "cut"
 
+/** A spoken line's audio: the human recording, then it in the character's voice. */
+export interface LineAudio {
+  /** Absent when the line was read by text to speech. */
+  recordingUrl?: string
+  recordingSec?: number
+  convertedUrl?: string
+  convertedSec?: number
+  /** The voice-changer generation that made `convertedUrl`. */
+  conversionId?: ObjectId
+}
+
 export interface ShotDoc {
   _id: ObjectId
   userId: ObjectId
@@ -333,7 +372,7 @@ export interface ShotDoc {
   action: string
   /** Framing and camera movement. */
   camera?: string
-  lines: { characterId: ObjectId; text: string }[]
+  lines: { characterId: ObjectId; text: string; audio?: LineAudio }[]
   /** Who is on screen; a subset of the story's cast. */
   characterIds: ObjectId[]
   setId?: ObjectId
@@ -366,6 +405,8 @@ export async function collections() {
     sets: database.collection<SetDoc>("sets"),
     stories: database.collection<StoryDoc>("stories"),
     shots: database.collection<ShotDoc>("shots"),
+    voices: database.collection<VoiceDoc>("voices"),
+    voiceConsents: database.collection<VoiceConsentDoc>("voice_consents"),
     uploads: database.collection<UploadDoc>("uploads"),
     ledger: database.collection<LedgerDoc>("credit_ledger"),
     stripeEvents: database.collection<StripeEventDoc>("stripe_events"),

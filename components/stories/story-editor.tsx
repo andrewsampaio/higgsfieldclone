@@ -20,6 +20,7 @@ import type {
   StoryView,
 } from "@/lib/stories/view"
 import { uploadToLibraryItem, useUploads } from "@/lib/studio/uploads"
+import type { VoiceView } from "@/lib/voice/voices"
 import { cn } from "@/lib/utils"
 
 import { CastPanel } from "./cast-panel"
@@ -34,15 +35,18 @@ export function StoryEditor({
   initial,
   allCharacters,
   allSets,
+  allVoices,
 }: {
   initial: StoryDetailView
   allCharacters: CharacterView[]
   allSets: SetView[]
+  allVoices: VoiceView[]
 }) {
   const [story, setStory] = useState<StoryView>(initial.story)
   const [shots, setShots] = useState<ShotView[]>(initial.shots)
   const [characters, setCharacters] = useState(allCharacters)
   const [sets, setSets] = useState(allSets)
+  const [voices, setVoices] = useState(allVoices)
   const [selectedId, setSelectedId] = useState<string | null>(
     initial.shots[0]?.id ?? null
   )
@@ -283,11 +287,13 @@ export function StoryEditor({
           <CastPanel
             characters={characters}
             sets={sets}
+            voices={voices}
             castIds={story.characterIds}
             setIds={story.setIds}
             library={library}
             onCharactersChange={setCharacters}
             onSetsChange={setSets}
+            onVoicesChange={setVoices}
             onCastChange={saveStory}
           />
         </aside>

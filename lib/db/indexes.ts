@@ -69,6 +69,7 @@ export async function ensureIndexes(database: Db): Promise<string[]> {
   await add("sets.user", { userId: 1, updatedAt: -1 })
   await add("stories.user", { userId: 1, updatedAt: -1 })
   await add("shots.story", { userId: 1, storyId: 1, order: 1 })
+  await add("voices.user", { userId: 1, createdAt: -1 })
   await add("uploads.user", { userId: 1, createdAt: -1 })
   await add("uploads.url", { userId: 1, url: 1 })
 
