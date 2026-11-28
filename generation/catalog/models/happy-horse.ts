@@ -20,7 +20,7 @@ import {
   urls,
 } from "../mappers"
 import { WAN_ASPECT } from "../tokens"
-import type { GenerationPlane, ModelEntry, PlatformRequest } from "../types"
+import type { GenerationPlane, ModelEntry, PlatformCall } from "../types"
 
 const DOCS = "https://docs.higgsfield.ai/docs/models"
 
@@ -54,7 +54,7 @@ function mapHappyHorse(
   plane: GenerationPlane,
   prefix: string,
   label: string
-): PlatformRequest {
+): PlatformCall {
   assertFramesOrReferences(plane)
   const start = first(plane, "start")
   const refs = urls(plane, "reference")

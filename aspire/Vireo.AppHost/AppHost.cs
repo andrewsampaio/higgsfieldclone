@@ -31,6 +31,8 @@ var web = builder.AddJavaScriptApp("web", repoRoot, "dev")
     .WithEnvironment("MONGODB_DB", "vireo-studio")
     .WithEnvironment("HF_API_BASE_URL", mock.GetEndpoint("http"))
     .WithEnvironment("HF_CREDENTIALS", "mock:mock")
+    // The mock prices every request at $0.010, which would block cheaper models.
+    .WithEnvironment("HF_PRICE_GUARD", "false")
     .WithEnvironment("APP_URL", "http://localhost:3100")
     .WithEnvironment("AUTH_URL", "http://localhost:3100")
     .WithEnvironment("AUTH_SECRET", builder.AddParameter("auth-secret", secret: true))

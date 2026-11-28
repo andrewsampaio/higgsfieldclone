@@ -18,7 +18,7 @@ import {
   requirePrompt,
   unlessAuto,
 } from "../mappers"
-import type { GenerationPlane, ModelEntry, PlatformRequest } from "../types"
+import type { GenerationPlane, ModelEntry, PlatformCall } from "../types"
 
 const DOCS = "https://docs.higgsfield.ai/docs/models/ltx-2-5"
 
@@ -80,7 +80,7 @@ function mapLtx(
   plane: GenerationPlane,
   tier: "fast" | "pro",
   label: string
-): PlatformRequest {
+): PlatformCall {
   assertFramesOrReferences(plane)
   const start = first(plane, "start")
   const body = compact({

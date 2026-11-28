@@ -10,7 +10,7 @@ Conferida contra o código em 2026-11-28. Resultado por pacote:
 
 | Pacote | Pode começar? | O que falta |
 |---|---|---|
-| P1 camada de provedor | Sim | nada |
+| P1 camada de provedor | **Concluído** (4.4) | nada |
 | P3 dados de histórias | Sim, depois do P1 | nada |
 | P0 testes manuais | Não | chaves da Runware e da ElevenLabs, criadas pelo dono do produto |
 | P2 adaptador Runware | Parcial | o cliente e os uploads próprios (5.4) podem ser feitos com o mock; o mapeador final depende de S1 e S5 |
@@ -135,6 +135,21 @@ Pontos de chamada a migrar (todos os usos de `higgsfield()` fora de `lib/higgsfi
 - Nenhum arquivo fora de `lib/providers/higgsfield/` importa o cliente do Higgsfield.
 - Suíte atual passa sem alterar asserções de comportamento.
 - `scripts/mock-higgsfield.ts` continua funcionando para desenvolvimento offline.
+
+### 4.4 Como ficou (implementado em 2026-11-28)
+
+Diferenças em relação ao texto acima, decididas na implementação:
+
+- **Interface**: `lib/providers/types.ts`. `submit(request, webhookUrl?)` devolve `{ status, requestId }`; `status(requestId)` só recebe o id. A variante de resultado síncrono (`state: "completed"`) fica para o P5, que é quem precisa dela.
+- **Sem `setProviderForTests`**: os testes continuam trocando o cliente do Higgsfield por um `fetch` falso (`setHiggsfieldClientForTests`), o que já cobre o adaptador inteiro.
+- **`ProviderId`** tem só `"higgsfield"` por enquanto; cada pacote acrescenta o seu ao criar o adaptador.
+- **Mapeadores**: continuam devolvendo `{ path, body }` (tipo `PlatformCall`); `toPlatform` acrescenta `provider` a partir de `ModelEntry.platform` (Higgsfield quando ausente). Os snapshots do catálogo ganharam só essa linha.
+- **Chave de preço**: `priceKey(request)` em `lib/billing/price.ts`. O Higgsfield mantém o caminho puro, para não migrar a tabela estática, o `pnpm pricing:sync` nem os preços manuais já gravados; os outros provedores usam `provedor:caminho`.
+- **Webhook**: em vez de rota dinâmica `[provider]`, uma função comum (`lib/providers/webhook-handler.ts`) e uma rota fixa por provedor (`app/api/webhooks/higgsfield/route.ts`). A URL e o `vercel.json` não mudam, e só provedores conhecidos têm rota.
+- **Migração**: `lib/db/migrations.ts`, rodada pelo `pnpm db:init` antes dos índices. Renomeia `hfRequestId`, marca `provider`, troca o índice e renomeia `hf_webhook_events` para `provider_webhook_events`. Coberta por `tests/migrations.test.ts`.
+- **Variáveis**: `WEBHOOK_SECRET` e `WEBHOOK_BASE_URL`, com `HF_WEBHOOK_*` aceitas; em produção basta um dos dois nomes.
+
+Verificado: type check, lint, 457 testes, build com checagem de segredos no bundle, e os 35 testes E2E contra o stack do Aspire (o AppHost desliga `HF_PRICE_GUARD`, porque o mock cobra US$ 0,010 por qualquer pedido e bloqueava os modelos mais baratos).
 
 ## 5. P2: adaptador Runware
 

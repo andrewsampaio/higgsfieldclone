@@ -4,7 +4,7 @@ import { refundGeneration } from "@/lib/billing/ledger"
 import { grantMonthlyAllowances } from "@/lib/billing/subscriptions"
 import { collections, IN_FLIGHT, TERMINAL } from "@/lib/db/collections"
 import { env } from "@/lib/env"
-import { higgsfield } from "@/lib/higgsfield/client"
+import { provider } from "@/lib/providers"
 
 import { finalizeGeneration, recopyPlatformOutputs } from "./finalize"
 
@@ -63,7 +63,7 @@ export async function reconcile(
   const unconfirmed = await generations
     .find({
       status: "pending_submit",
-      hfRequestId: { $exists: false },
+      providerRequestId: { $exists: false },
       createdAt: { $lt: new Date(now.getTime() - pendingMs) },
     })
     .limit(BATCH)
@@ -74,7 +74,7 @@ export async function reconcile(
         {
           _id: gen._id,
           status: "pending_submit",
-          hfRequestId: { $exists: false },
+          providerRequestId: { $exists: false },
         },
         {
           $set: {
@@ -105,10 +105,10 @@ export async function reconcile(
     await guard(async () => {
       // One last look: it may have finished without a webhook.
       if ((await finalizeGeneration(gen._id)) !== "in_flight") return
-      if (gen.status === "queued" && gen.hfRequestId)
-        await higgsfield()
-          .cancel(gen.hfRequestId)
-          .catch(() => undefined)
+      // Providers that can't cancel may still charge for a run we refund.
+      const cancel = provider(gen.provider).cancel
+      if (gen.status === "queued" && gen.providerRequestId && cancel)
+        await cancel(gen.providerRequestId).catch(() => undefined)
       const result = await generations.updateOne(
         { _id: gen._id, status: { $in: ["queued", "in_progress"] } },
         {
@@ -132,7 +132,7 @@ export async function reconcile(
   const stale = await generations
     .find({
       status: { $in: [...IN_FLIGHT] },
-      hfRequestId: { $exists: true },
+      providerRequestId: { $exists: true },
       updatedAt: { $lt: new Date(now.getTime() - staleMs) },
     })
     .sort({ updatedAt: 1 })

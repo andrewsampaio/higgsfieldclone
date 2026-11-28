@@ -30,7 +30,7 @@ import type {
 import { activeModelId, useDock } from "@/generation/stores/dock"
 import { useSettings } from "@/generation/stores/settings"
 import { toPlatform } from "@/generation/to-platform"
-import { tryPriceFor } from "@/lib/billing/price"
+import { priceKey, tryPriceFor } from "@/lib/billing/price"
 import type { GenerationView } from "@/lib/generations/view"
 import type { PresetView } from "@/lib/presets"
 import { runToLibraryItems } from "@/lib/studio/gallery-items"
@@ -201,7 +201,7 @@ export function useGenerator(surface: Surface, presets: PresetView[] = []) {
         media: groupMedia(media),
         settings: parseSettings(model, settings),
       }
-      return { plane, path: toPlatform(plane).path, error: null }
+      return { plane, path: priceKey(toPlatform(plane)), error: null }
     } catch (caught) {
       return {
         plane: null,

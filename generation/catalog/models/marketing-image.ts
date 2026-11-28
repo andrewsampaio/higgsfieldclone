@@ -11,7 +11,7 @@ import { compact, requirePrompt, urls } from "../mappers"
 import type {
   GenerationPlane,
   ModelEntry,
-  PlatformRequest,
+  PlatformCall,
   SettingField,
 } from "../types"
 
@@ -68,7 +68,7 @@ const shared = {
 } as const satisfies ModelEntry["settings"]
 
 function marketingImage(path: string, label: string) {
-  return (plane: GenerationPlane): PlatformRequest => {
+  return (plane: GenerationPlane): PlatformCall => {
     const refs = urls(plane, "reference")
     return {
       path,

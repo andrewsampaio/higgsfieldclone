@@ -20,6 +20,7 @@ import { planOf } from "@/lib/billing/plans"
 import {
   extraItems,
   factorFor,
+  priceKey,
   quoteRequest,
   usdForRequest,
 } from "@/lib/billing/price"
@@ -30,14 +31,15 @@ import {
   type GenerationDoc,
 } from "@/lib/db/collections"
 import { env } from "@/lib/env"
+import { provider } from "@/lib/providers"
 import {
   AmbiguousSubmitError,
-  higgsfield,
+  describePlatformError,
   PlatformError,
   PlatformNotConfiguredError,
-} from "@/lib/higgsfield/client"
-import { describePlatformError } from "@/lib/higgsfield/errors"
-import { webhookUrlFor } from "@/lib/higgsfield/webhook"
+} from "@/lib/providers/errors"
+import type { PlatformRequest } from "@/lib/providers/types"
+import { webhookUrlFor } from "@/lib/providers/webhook"
 import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
 
 import { resolveOwnedMedia } from "./media"
@@ -78,22 +80,23 @@ const BLOCK_DRIFT = 1.25
 const FLAG_DRIFT = 1.01
 
 /**
- * Compare the documented estimate endpoint with the USD basis our price was
+ * Compare the provider's live estimate with the USD basis our price was
  * computed from. Small drift flags admin; large drift refuses the submit.
+ * Providers without an estimate endpoint skip the guard.
  */
 async function guardPrice(
   modelId: string,
-  path: string,
-  body: Record<string, unknown>,
+  request: PlatformRequest,
   ourUsd: number
 ): Promise<void> {
-  const value = env()
-  if (!value.HF_PRICE_GUARD || !value.HF_CREDENTIALS) return
+  const estimate = provider(request.provider).estimate
+  if (!env().HF_PRICE_GUARD || !estimate) return
+  const path = priceKey(request)
   let liveUsd: number
   try {
     liveUsd = (
       await Promise.race([
-        higgsfield().estimate(path, body),
+        estimate(request),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error("estimate timeout")), 1_500)
         ),
@@ -163,7 +166,7 @@ export async function submitGeneration(
 
   const media = await resolveOwnedMedia(user.objectId, input.media)
   let plane: GenerationPlane
-  let request: { path: string; body: Record<string, unknown> }
+  let request: PlatformRequest
   try {
     plane = {
       model: model.id,
@@ -181,15 +184,17 @@ export async function submitGeneration(
     )
   }
 
-  const usdRule = pricing.usd[request.path]
-  if (!usdRule || !pricing.credits[request.path])
+  const key = priceKey(request)
+  const usdRule = pricing.usd[key]
+  const creditRule = pricing.credits[key]
+  if (!usdRule || !creditRule)
     throw new UserFacingError(
       "This option isn't available yet. Try another model or setting.",
       "UNPRICED"
     )
   const quote = quoteRequest(request, media, pricing.credits)
   const priceUsd = usdForRequest(usdRule, request, media, quote.units)
-  await guardPrice(model.id, request.path, request.body, priceUsd)
+  await guardPrice(model.id, request, priceUsd)
 
   let projectId: ObjectId | null = null
   if (input.projectId) {
@@ -205,7 +210,6 @@ export async function submitGeneration(
 
   const generationId = new ObjectId()
   const now = new Date()
-  const creditRule = pricing.credits[request.path]!
   const doc: GenerationDoc = {
     _id: generationId,
     userId: user.objectId,
@@ -214,6 +218,7 @@ export async function submitGeneration(
     surface: model.surface,
     modelId: model.id,
     modelLabel: model.label,
+    provider: request.provider,
     modelPath: request.path,
     requestBody: request.body,
     prompt: plane.prompt.text,
@@ -297,11 +302,11 @@ export async function sendToPlatform(
 ): Promise<GenerationDoc> {
   const { generations } = await collections()
   const id = doc._id
+  const providerId = doc.provider ?? "higgsfield"
   try {
-    const queued = await higgsfield().submit(
-      doc.modelPath,
-      doc.requestBody,
-      webhookUrlFor(id.toHexString())
+    const queued = await provider(providerId).submit(
+      { provider: providerId, path: doc.modelPath, body: doc.requestBody },
+      webhookUrlFor(providerId, id.toHexString())
     )
     const status = queued.status === "in_progress" ? "in_progress" : "queued"
     const updated = await generations.findOneAndUpdate(
@@ -309,7 +314,7 @@ export async function sendToPlatform(
       {
         $set: {
           status,
-          hfRequestId: queued.requestId,
+          providerRequestId: queued.requestId,
           submittedAt: new Date(),
           updatedAt: new Date(),
         },
@@ -327,7 +332,7 @@ export async function sendToPlatform(
     const described =
       caught instanceof PlatformNotConfiguredError
         ? { message: "Generation isn't configured on this server yet." }
-        : describePlatformError(caught)
+        : describePlatformError(providerId, caught)
     if ("operatorAlert" in described && described.operatorAlert)
       console.error(`[submit] OPERATOR ALERT: ${described.operatorAlert}`)
     if (caught instanceof PlatformError)

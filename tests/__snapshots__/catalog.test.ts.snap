@@ -24,6 +24,7 @@ exports[`toPlatform: every model and input mode > cinema-studio-4 > references w
     ],
   },
   "path": "higgsfield/cinema-studio/4.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -37,6 +38,7 @@ exports[`toPlatform: every model and input mode > cinema-studio-4 > text 1`] = `
     "resolution": "720p",
   },
   "path": "higgsfield/cinema-studio/4.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -57,6 +59,7 @@ exports[`toPlatform: every model and input mode > genjutsu-motion > source with 
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "higgsfield/genjutsu/motion-transfer/v1.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -72,6 +75,7 @@ exports[`toPlatform: every model and input mode > genjutsu-swap > source with re
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "higgsfield/genjutsu/object-swap/v1.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -88,6 +92,7 @@ exports[`toPlatform: every model and input mode > grok-image-2 > edit with refer
     "resolution": "1k",
   },
   "path": "xai/grok-imagine-image-2.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -100,6 +105,7 @@ exports[`toPlatform: every model and input mode > grok-image-2 > text 1`] = `
     "resolution": "1k",
   },
   "path": "xai/grok-imagine-image-2.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -122,6 +128,7 @@ exports[`toPlatform: every model and input mode > grok-video-1.5 > references wi
     "resolution": "720p",
   },
   "path": "xai/grok-imagine-video/v1.5/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -135,6 +142,7 @@ exports[`toPlatform: every model and input mode > grok-video-1.5 > start frame a
     "resolution": "1080p",
   },
   "path": "xai/grok-imagine-video/v1.5/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -147,6 +155,7 @@ exports[`toPlatform: every model and input mode > grok-video-1.5 > text 1`] = `
     "resolution": "480p",
   },
   "path": "xai/grok-imagine-video/v1.5/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -159,6 +168,7 @@ exports[`toPlatform: every model and input mode > hailuo-2.3 > start frame 1`] =
     "prompt_optimizer": false,
   },
   "path": "minimax/hailuo-2.3/standard/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -170,6 +180,7 @@ exports[`toPlatform: every model and input mode > hailuo-2.3 > text 1`] = `
     "prompt_optimizer": true,
   },
   "path": "minimax/hailuo-2.3/standard/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -185,6 +196,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1 > references 1`]
     "resolution": "720p",
   },
   "path": "alibaba/happy-horse/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -197,6 +209,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1 > start frame 1`
     "resolution": "720p",
   },
   "path": "alibaba/happy-horse/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -209,6 +222,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1 > text 1`] = `
     "resolution": "720p",
   },
   "path": "alibaba/happy-horse/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -231,6 +245,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1.1 > references 1
     "resolution": "1080p",
   },
   "path": "alibaba/happy-horse/v1.1/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -242,6 +257,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1.1 > start frame 
     "resolution": "1080p",
   },
   "path": "alibaba/happy-horse/v1.1/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -254,6 +270,7 @@ exports[`toPlatform: every model and input mode > happy-horse-1.1 > text 1`] = `
     "resolution": "1080p",
   },
   "path": "alibaba/happy-horse/v1.1/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -267,6 +284,7 @@ exports[`toPlatform: every model and input mode > ideogram-4 > remix with image 
     "rendering_speed": "QUALITY",
   },
   "path": "ideogram/v4.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -278,6 +296,7 @@ exports[`toPlatform: every model and input mode > ideogram-4 > text 1`] = `
     "rendering_speed": "DEFAULT",
   },
   "path": "ideogram/v4.0",
+  "provider": "higgsfield",
 }
 `;
 
@@ -290,6 +309,7 @@ exports[`toPlatform: every model and input mode > kling-2.5-turbo > start frame 
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/v2.5-turbo/pro/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -301,6 +321,7 @@ exports[`toPlatform: every model and input mode > kling-2.5-turbo > text 1`] = `
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/v2.5-turbo/pro/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -313,6 +334,7 @@ exports[`toPlatform: every model and input mode > kling-2.5-turbo-std > start fr
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/v2.5-turbo/standard/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -327,6 +349,7 @@ exports[`toPlatform: every model and input mode > kling-2.6 > start frame 1`] = 
     "sound": "off",
   },
   "path": "kling-video/v2.6/pro/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -340,6 +363,7 @@ exports[`toPlatform: every model and input mode > kling-2.6 > text 1`] = `
     "sound": "on",
   },
   "path": "kling-video/v2.6/pro/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -352,6 +376,7 @@ exports[`toPlatform: every model and input mode > kling-2.6-motion-pro > charact
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "kling-video/motion-control/pro",
+  "provider": "higgsfield",
 }
 `;
 
@@ -365,6 +390,7 @@ exports[`toPlatform: every model and input mode > kling-2.6-motion-std > charact
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "kling-video/motion-control/std",
+  "provider": "higgsfield",
 }
 `;
 
@@ -379,6 +405,7 @@ exports[`toPlatform: every model and input mode > kling-3-4k > start frame 1`] =
     "sound": "on",
   },
   "path": "kling-video/v3.0/4k/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -393,6 +420,7 @@ exports[`toPlatform: every model and input mode > kling-3-4k > text 1`] = `
     "sound": "on",
   },
   "path": "kling-video/v3.0/4k/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -406,6 +434,7 @@ exports[`toPlatform: every model and input mode > kling-3-motion-pro > character
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "kling-video/v3/motion-control/pro",
+  "provider": "higgsfield",
 }
 `;
 
@@ -418,6 +447,7 @@ exports[`toPlatform: every model and input mode > kling-3-motion-std > character
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "kling-video/v3/motion-control/std",
+  "provider": "higgsfield",
 }
 `;
 
@@ -433,6 +463,7 @@ exports[`toPlatform: every model and input mode > kling-3-pro > start and end fr
     "sound": "on",
   },
   "path": "kling-video/v3.0/pro/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -447,6 +478,7 @@ exports[`toPlatform: every model and input mode > kling-3-pro > text 1`] = `
     "sound": "on",
   },
   "path": "kling-video/v3.0/pro/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -462,6 +494,7 @@ exports[`toPlatform: every model and input mode > kling-3-std > start and end fr
     "sound": "off",
   },
   "path": "kling-video/v3.0/std/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -476,6 +509,7 @@ exports[`toPlatform: every model and input mode > kling-3-std > start frame 1`] 
     "sound": "on",
   },
   "path": "kling-video/v3.0/std/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -490,6 +524,7 @@ exports[`toPlatform: every model and input mode > kling-3-std > text 1`] = `
     "sound": "on",
   },
   "path": "kling-video/v3.0/std/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -502,6 +537,7 @@ exports[`toPlatform: every model and input mode > kling-3-turbo > start frame 1`
     "resolution": "1080p",
   },
   "path": "kling-video/v3.0-turbo/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -514,6 +550,7 @@ exports[`toPlatform: every model and input mode > kling-3-turbo > text 1`] = `
     "resolution": "720p",
   },
   "path": "kling-video/v3.0-turbo/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -529,6 +566,7 @@ exports[`toPlatform: every model and input mode > kling-o3 > frames 1`] = `
     "sound": "on",
   },
   "path": "kling-video/o3/first-last-frame",
+  "provider": "higgsfield",
 }
 `;
 
@@ -547,6 +585,7 @@ exports[`toPlatform: every model and input mode > kling-o3 > references 1`] = `
     "sound": "off",
   },
   "path": "kling-video/o3/image-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -560,6 +599,7 @@ exports[`toPlatform: every model and input mode > kling-o3 > text (image-referen
     "sound": "off",
   },
   "path": "kling-video/o3/image-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -579,6 +619,7 @@ exports[`toPlatform: every model and input mode > kling-o3-edit > source with re
     ],
   },
   "path": "kling-video/o3/video-edit",
+  "provider": "higgsfield",
 }
 `;
 
@@ -594,6 +635,7 @@ exports[`toPlatform: every model and input mode > kling-o3-video-ref > video ref
     ],
   },
   "path": "kling-video/o3/video-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -613,6 +655,7 @@ exports[`toPlatform: every model and input mode > kling-o3-video-ref > video ref
     ],
   },
   "path": "kling-video/o3/video-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -627,6 +670,7 @@ exports[`toPlatform: every model and input mode > kling-omni > frames 1`] = `
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/omni/first-last-frame",
+  "provider": "higgsfield",
 }
 `;
 
@@ -645,6 +689,7 @@ exports[`toPlatform: every model and input mode > kling-omni > references 1`] = 
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/omni/image-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -657,6 +702,7 @@ exports[`toPlatform: every model and input mode > kling-omni > text (image-refer
     "prompt": "A lighthouse keeper climbs a spiral staircase at dusk, warm lamp light, slow push-in.",
   },
   "path": "kling-video/omni/image-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -670,6 +716,7 @@ exports[`toPlatform: every model and input mode > kling-omni-edit > source 1`] =
     ],
   },
   "path": "kling-video/omni/video-edit",
+  "provider": "higgsfield",
 }
 `;
 
@@ -691,6 +738,7 @@ exports[`toPlatform: every model and input mode > kling-omni-video-ref > video r
     ],
   },
   "path": "kling-video/omni/video-reference",
+  "provider": "higgsfield",
 }
 `;
 
@@ -708,6 +756,7 @@ exports[`toPlatform: every model and input mode > ltx-2.5-fast > frames at 4k 48
     "resolution": "4k",
   },
   "path": "lightricks/ltx-2.5/image-to-video/fast",
+  "provider": "higgsfield",
 }
 `;
 
@@ -722,6 +771,7 @@ exports[`toPlatform: every model and input mode > ltx-2.5-fast > text 1`] = `
     "resolution": "720p",
   },
   "path": "lightricks/ltx-2.5/text-to-video/fast",
+  "provider": "higgsfield",
 }
 `;
 
@@ -737,6 +787,7 @@ exports[`toPlatform: every model and input mode > ltx-2.5-pro > start frame 1`] 
     "resolution": "720p",
   },
   "path": "lightricks/ltx-2.5/image-to-video/pro",
+  "provider": "higgsfield",
 }
 `;
 
@@ -751,6 +802,7 @@ exports[`toPlatform: every model and input mode > ltx-2.5-pro > text 1`] = `
     "resolution": "720p",
   },
   "path": "lightricks/ltx-2.5/text-to-video/pro",
+  "provider": "higgsfield",
 }
 `;
 
@@ -781,6 +833,7 @@ exports[`toPlatform: every model and input mode > marketing-image-2 > references
     "resolution": "2k",
   },
   "path": "marketing-studio/image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -793,6 +846,7 @@ exports[`toPlatform: every model and input mode > marketing-image-2 > text 1`] =
     "resolution": "2k",
   },
   "path": "marketing-studio/image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -810,6 +864,7 @@ exports[`toPlatform: every model and input mode > marketing-image-flare > refere
     "resolution": "4k",
   },
   "path": "marketing-studio/image/flare",
+  "provider": "higgsfield",
 }
 `;
 
@@ -822,6 +877,7 @@ exports[`toPlatform: every model and input mode > marketing-image-flare > text 1
     "resolution": "2k",
   },
   "path": "marketing-studio/image/flare",
+  "provider": "higgsfield",
 }
 `;
 
@@ -838,6 +894,7 @@ exports[`toPlatform: every model and input mode > marketing-image-sunburst > ref
     "resolution": "2k",
   },
   "path": "marketing-studio/image/sunburst",
+  "provider": "higgsfield",
 }
 `;
 
@@ -850,6 +907,7 @@ exports[`toPlatform: every model and input mode > marketing-image-sunburst > tex
     "resolution": "2k",
   },
   "path": "marketing-studio/image/sunburst",
+  "provider": "higgsfield",
 }
 `;
 
@@ -864,6 +922,7 @@ exports[`toPlatform: every model and input mode > minimax-h3 > frames 1`] = `
     "resolution": "2K",
   },
   "path": "minimax/h3/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -886,6 +945,7 @@ exports[`toPlatform: every model and input mode > minimax-h3 > references with a
     ],
   },
   "path": "minimax/h3/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -898,6 +958,7 @@ exports[`toPlatform: every model and input mode > minimax-h3 > text 1`] = `
     "resolution": "2K",
   },
   "path": "minimax/h3/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -912,6 +973,7 @@ exports[`toPlatform: every model and input mode > pixverse-v6 > frames 1`] = `
     "resolution": "1080p",
   },
   "path": "pixverse/v6/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -925,6 +987,7 @@ exports[`toPlatform: every model and input mode > pixverse-v6 > text 1`] = `
     "resolution": "720p",
   },
   "path": "pixverse/v6/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -943,6 +1006,7 @@ exports[`toPlatform: every model and input mode > qwen-image-3 > edit 1`] = `
     "resolution": "1k",
   },
   "path": "alibaba/qwen-image-3/edit",
+  "provider": "higgsfield",
 }
 `;
 
@@ -956,6 +1020,7 @@ exports[`toPlatform: every model and input mode > qwen-image-3 > extend off disa
     "resolution": "1k",
   },
   "path": "alibaba/qwen-image-3/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -969,6 +1034,7 @@ exports[`toPlatform: every model and input mode > qwen-image-3 > text 1`] = `
     "resolution": "1k",
   },
   "path": "alibaba/qwen-image-3/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -981,6 +1047,7 @@ exports[`toPlatform: every model and input mode > recraft-4.1 > standard 2k 1`] 
     "resolution": "2k",
   },
   "path": "recraft/v4.1/pro/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -993,6 +1060,7 @@ exports[`toPlatform: every model and input mode > recraft-4.1 > text 1`] = `
     "resolution": "1k",
   },
   "path": "recraft/v4.1/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1005,6 +1073,7 @@ exports[`toPlatform: every model and input mode > recraft-4.1 > utility 1k 1`] =
     "resolution": "1k",
   },
   "path": "recraft/v4.1/utility/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1017,6 +1086,7 @@ exports[`toPlatform: every model and input mode > recraft-4.1 > utility 2k 1`] =
     "resolution": "2k",
   },
   "path": "recraft/v4.1/utility/pro/text-to-image",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1030,6 +1100,7 @@ exports[`toPlatform: every model and input mode > seedance-2 > frames 1`] = `
     "resolution": "4k",
   },
   "path": "bytedance/seedance-2.0/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1064,6 +1135,7 @@ exports[`toPlatform: every model and input mode > seedance-2 > references 1`] = 
     ],
   },
   "path": "bytedance/seedance-2.0/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1077,6 +1149,7 @@ exports[`toPlatform: every model and input mode > seedance-2 > text 1`] = `
     "resolution": "720p",
   },
   "path": "bytedance/seedance-2.0/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1092,6 +1165,7 @@ exports[`toPlatform: every model and input mode > seedance-2.5 > frames 1`] = `
     "resolution": "720p",
   },
   "path": "bytedance/seedance-2.5/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1116,6 +1190,7 @@ exports[`toPlatform: every model and input mode > seedance-2.5 > references 1`] 
     ],
   },
   "path": "bytedance/seedance-2.5/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1130,6 +1205,7 @@ exports[`toPlatform: every model and input mode > seedance-2.5 > text 1`] = `
     "resolution": "720p",
   },
   "path": "bytedance/seedance-2.5/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1153,6 +1229,7 @@ exports[`toPlatform: every model and input mode > seedance-2.5-edit > source wit
     ],
   },
   "path": "bytedance/seedance-2.5/video-edit",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1167,6 +1244,7 @@ exports[`toPlatform: every model and input mode > seedance-2.5-extend > source 1
     "video_url": "https://media.example.com/source-1.mp4",
   },
   "path": "bytedance/seedance-2.5/video-extend",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1181,6 +1259,7 @@ exports[`toPlatform: every model and input mode > soul > image reference 1`] = `
     "resolution": "720p",
   },
   "path": "higgsfield-ai/soul/standard",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1194,6 +1273,7 @@ exports[`toPlatform: every model and input mode > soul > text 1`] = `
     "resolution": "720p",
   },
   "path": "higgsfield-ai/soul/standard",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1207,6 +1287,7 @@ exports[`toPlatform: every model and input mode > soul-2 > text 1`] = `
     "resolution": "720p",
   },
   "path": "higgsfield-ai/soul/v2/standard",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1220,6 +1301,7 @@ exports[`toPlatform: every model and input mode > soul-cinema > batch of 4, enha
     "resolution": "1080p",
   },
   "path": "higgsfield-ai/soul/cinema",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1233,6 +1315,7 @@ exports[`toPlatform: every model and input mode > soul-cinema > text 1`] = `
     "resolution": "720p",
   },
   "path": "higgsfield-ai/soul/cinema",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1248,6 +1331,7 @@ exports[`toPlatform: every model and input mode > wan-2.6 > start frame with aud
     "resolution": "720p",
   },
   "path": "wan/v2.6/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1261,6 +1345,7 @@ exports[`toPlatform: every model and input mode > wan-2.6 > text 1`] = `
     "resolution": "720p",
   },
   "path": "wan/v2.6/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1275,6 +1360,7 @@ exports[`toPlatform: every model and input mode > wan-2.6 > text with driving au
     "resolution": "720p",
   },
   "path": "wan/v2.6/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1292,6 +1378,7 @@ exports[`toPlatform: every model and input mode > wan-2.6 > video references 1`]
     ],
   },
   "path": "wan/v2.6/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1306,6 +1393,7 @@ exports[`toPlatform: every model and input mode > wan-2.7 > frames with driving 
     "resolution": "720p",
   },
   "path": "wan/v2.7/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1328,6 +1416,7 @@ exports[`toPlatform: every model and input mode > wan-2.7 > references 1`] = `
     ],
   },
   "path": "wan/v2.7/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1341,6 +1430,7 @@ exports[`toPlatform: every model and input mode > wan-2.7 > text 1`] = `
     "resolution": "720p",
   },
   "path": "wan/v2.7/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1355,6 +1445,7 @@ exports[`toPlatform: every model and input mode > wan-2.7 > text with driving au
     "resolution": "720p",
   },
   "path": "wan/v2.7/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1371,6 +1462,7 @@ exports[`toPlatform: every model and input mode > wan-3 > frames 1`] = `
     "resolution": "1080p",
   },
   "path": "alibaba/wan-3.0/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1395,6 +1487,7 @@ exports[`toPlatform: every model and input mode > wan-3 > references 1`] = `
     ],
   },
   "path": "alibaba/wan-3.0/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1409,6 +1502,7 @@ exports[`toPlatform: every model and input mode > wan-3 > text 1`] = `
     "resolution": "1080p",
   },
   "path": "alibaba/wan-3.0/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1449,6 +1543,7 @@ exports[`toPlatform: every model and input mode > wan-3-prime > references 1`] =
     ],
   },
   "path": "alibaba/wan-3.0-prime/reference-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1464,6 +1559,7 @@ exports[`toPlatform: every model and input mode > wan-3-prime > start frame 1`] 
     "resolution": "1080p",
   },
   "path": "alibaba/wan-3.0-prime/image-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1478,6 +1574,7 @@ exports[`toPlatform: every model and input mode > wan-3-prime > text 1`] = `
     "resolution": "1080p",
   },
   "path": "alibaba/wan-3.0-prime/text-to-video",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1490,6 +1587,7 @@ exports[`toPlatform: every model and input mode > z-image-turbo > enhanced 2k 1`
     "resolution": "2k",
   },
   "path": "z-image/turbo",
+  "provider": "higgsfield",
 }
 `;
 
@@ -1502,5 +1600,6 @@ exports[`toPlatform: every model and input mode > z-image-turbo > text 1`] = `
     "resolution": "1k",
   },
   "path": "z-image/turbo",
+  "provider": "higgsfield",
 }
 `;

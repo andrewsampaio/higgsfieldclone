@@ -52,6 +52,10 @@ const schema = z.object({
     (value) => value === undefined || /^[^:\s]+:[^:\s]+$/.test(value),
     "HF_CREDENTIALS must be key_id:key_secret"
   ),
+  /** Signs webhook URLs for every provider. HF_WEBHOOK_SECRET is the older name. */
+  WEBHOOK_SECRET: optionalString,
+  /** Public HTTPS origin providers call back. HF_WEBHOOK_BASE_URL is the older name. */
+  WEBHOOK_BASE_URL: optionalString,
   HF_WEBHOOK_SECRET: optionalString,
   HF_WEBHOOK_BASE_URL: optionalString,
   HF_PRICE_GUARD: bool(true),
@@ -85,8 +89,6 @@ const REQUIRED_IN_PRODUCTION = [
   "AUTH_RESEND_KEY",
   "MONGODB_URI",
   "HF_CREDENTIALS",
-  "HF_WEBHOOK_SECRET",
-  "HF_WEBHOOK_BASE_URL",
   "STRIPE_SECRET_KEY",
   "STRIPE_WEBHOOK_SECRET",
   "R2_ACCOUNT_ID",
@@ -118,7 +120,13 @@ export function env(): Env {
   }
   const value = parsed.data
   if (value.NODE_ENV === "production" && !isBuildPhase()) {
-    const missing = REQUIRED_IN_PRODUCTION.filter((key) => !value[key])
+    const missing: string[] = REQUIRED_IN_PRODUCTION.filter(
+      (key) => !value[key]
+    )
+    const webhooks = webhookConfig(value)
+    if (!webhooks.secret) missing.push("WEBHOOK_SECRET (or HF_WEBHOOK_SECRET)")
+    if (!webhooks.baseUrl)
+      missing.push("WEBHOOK_BASE_URL (or HF_WEBHOOK_BASE_URL)")
     if (missing.length)
       throw new EnvError(
         `Missing required production environment variables:\n${missing
@@ -139,13 +147,24 @@ export function env(): Env {
         "R2 unset → media is stored under .data/media and served by /api/media",
       !value.STRIPE_SECRET_KEY &&
         "STRIPE_SECRET_KEY unset → checkout is disabled",
-      !value.HF_WEBHOOK_BASE_URL &&
-        "HF_WEBHOOK_BASE_URL unset → no webhooks; the reconciler finishes runs",
+      !webhookConfig(value).baseUrl &&
+        "WEBHOOK_BASE_URL unset → no webhooks; the reconciler finishes runs",
     ].filter(Boolean)
     for (const line of fallbacks) console.warn(`[env] ${line}`)
   }
   cached = value
   return value
+}
+
+/** Webhook origin and signing secret; the generic names win over the HF_ ones. */
+export function webhookConfig(value: Env = env()): {
+  baseUrl?: string
+  secret?: string
+} {
+  return {
+    baseUrl: value.WEBHOOK_BASE_URL ?? value.HF_WEBHOOK_BASE_URL,
+    secret: value.WEBHOOK_SECRET ?? value.HF_WEBHOOK_SECRET,
+  }
 }
 
 export function r2Configured(value: Env = env()): boolean {

@@ -120,7 +120,8 @@ export interface AdminGenerationRow {
   cost: number
   refunded: number
   priceUsd: number
-  hfRequestId?: string
+  provider: string
+  providerRequestId?: string
   error?: string
   prompt: string
   isPublic: boolean
@@ -165,7 +166,10 @@ export async function listAllGenerations(input: {
       cost: doc.cost,
       refunded: doc.refunded ?? 0,
       priceUsd: doc.priceUsd,
-      ...(doc.hfRequestId ? { hfRequestId: doc.hfRequestId } : {}),
+      provider: doc.provider ?? "higgsfield",
+      ...(doc.providerRequestId
+        ? { providerRequestId: doc.providerRequestId }
+        : {}),
       ...(doc.error ? { error: doc.error } : {}),
       prompt: doc.prompt.slice(0, 160),
       isPublic: doc.isPublic,

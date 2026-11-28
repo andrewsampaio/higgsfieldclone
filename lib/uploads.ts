@@ -18,7 +18,7 @@ import { collections, type UploadDoc } from "@/lib/db/collections"
 import { env } from "@/lib/env"
 import { toUploadView } from "@/lib/generations/serialize"
 import type { UploadView } from "@/lib/generations/view"
-import { higgsfield } from "@/lib/higgsfield/client"
+import { provider } from "@/lib/providers"
 import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
 import {
   copyFromUrl,
@@ -87,7 +87,12 @@ export async function createUploadTicket(user: SessionUser, raw: unknown) {
     LIMITS.uploadPerUser.window,
     "Too many uploads. Wait a few minutes and try again."
   )
-  const ticket = await higgsfield().createUpload(contentType)
+  // Uploads still go through Higgsfield's signed URLs; P2 replaces this with
+  // our own storage (docs/spec-story-studio.md, 5.4).
+  const uploader = provider("higgsfield")
+  if (!uploader.createUpload)
+    throw new UserFacingError("Uploads aren't available.", "UPLOADS_OFF")
+  const ticket = await uploader.createUpload(contentType)
   const expires = Date.now() + TICKET_TTL_MS
   return {
     ticket,

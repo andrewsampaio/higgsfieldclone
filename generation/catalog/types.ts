@@ -55,8 +55,14 @@ export type PlatformPaths = {
   reference?: string
 }
 
-/** Platform request: model path (appended to HF_API_BASE_URL) and JSON body. */
-export type PlatformRequest = { path: string; body: Record<string, unknown> }
+/** Generation providers the server can send a request to. */
+export type ProviderId = "higgsfield"
+
+/** What a model's mapper builds: the provider's endpoint path and JSON body. */
+export type PlatformCall = { path: string; body: Record<string, unknown> }
+
+/** A request ready to send: `toPlatform` adds the model's provider. */
+export type PlatformRequest = PlatformCall & { provider: ProviderId }
 
 export type ModelEntry = {
   id: string
@@ -78,7 +84,9 @@ export type ModelEntry = {
   /** Submit paths when the shared mapper is enough. */
   paths?: PlatformPaths
   /** Custom mapper; wins over `paths`. Throw an Error to reject an invalid combination. */
-  toPlatform?: (plane: GenerationPlane) => PlatformRequest
+  toPlatform?: (plane: GenerationPlane) => PlatformCall
+  /** Provider that serves this model; Higgsfield when unset. */
+  platform?: ProviderId
   /** Brand file name in /public/model-icons (without .svg). */
   icon?: string
   /** Picker order, lower first. Unset sorts last. */

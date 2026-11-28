@@ -51,8 +51,10 @@ export type {
   MediaRole,
   ModelBadge,
   ModelEntry,
+  PlatformCall,
   PlatformPaths,
   PlatformRequest,
+  ProviderId,
   SettingField,
   Surface,
 } from "./types"

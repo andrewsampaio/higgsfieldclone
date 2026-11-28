@@ -49,8 +49,11 @@ export async function ensureIndexes(database: Db): Promise<string[]> {
   await add("generations.project", { userId: 1, projectId: 1, createdAt: -1 })
   await add(
     "generations.request",
-    { hfRequestId: 1 },
-    { unique: true, sparse: true }
+    { provider: 1, providerRequestId: 1 },
+    {
+      unique: true,
+      partialFilterExpression: { providerRequestId: { $exists: true } },
+    }
   )
   await add("generations.submit", { userId: 1, submitKey: 1 }, { unique: true })
   await add("generations.inflight", { status: 1, updatedAt: 1 })
@@ -69,8 +72,8 @@ export async function ensureIndexes(database: Db): Promise<string[]> {
   await add("credit_ledger.user", { userId: 1, createdAt: -1 })
 
   await add(
-    "hf_webhook_events.idem",
-    { requestId: 1, status: 1 },
+    "provider_webhook_events.idem",
+    { provider: 1, requestId: 1, status: 1 },
     { unique: true }
   )
   await add("presets.slug", { slug: 1 }, { unique: true })

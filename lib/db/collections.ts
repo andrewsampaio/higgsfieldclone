@@ -2,7 +2,12 @@ import "server-only"
 
 import type { ObjectId } from "mongodb"
 
-import type { MediaKind, MediaRole, Surface } from "@/generation/catalog/types"
+import type {
+  MediaKind,
+  MediaRole,
+  ProviderId,
+  Surface,
+} from "@/generation/catalog/types"
 import type { PlanId, BillingInterval } from "@/lib/billing/plans"
 import type { PriceRule } from "@/lib/billing/pricing-types"
 
@@ -97,7 +102,10 @@ export interface GenerationDoc {
   settings: Record<string, unknown>
   media: GenerationMedia[]
   status: GenerationStatus
-  hfRequestId?: string
+  /** Who runs this generation; absent on generations stored before providers (Higgsfield). */
+  provider?: ProviderId
+  /** The provider's id for the request, once the submit is confirmed. */
+  providerRequestId?: string
   /** Credits charged, and how they split across buckets. */
   cost: number
   costSplit: Credits
@@ -193,8 +201,9 @@ export interface StripeEventDoc {
   processedAt: Date
 }
 
-export interface HfWebhookEventDoc {
+export interface ProviderWebhookEventDoc {
   _id: ObjectId
+  provider: ProviderId
   requestId: string
   status: string
   generationId?: ObjectId
@@ -266,8 +275,9 @@ export async function collections() {
     uploads: database.collection<UploadDoc>("uploads"),
     ledger: database.collection<LedgerDoc>("credit_ledger"),
     stripeEvents: database.collection<StripeEventDoc>("stripe_events"),
-    hfWebhookEvents:
-      database.collection<HfWebhookEventDoc>("hf_webhook_events"),
+    providerWebhookEvents: database.collection<ProviderWebhookEventDoc>(
+      "provider_webhook_events"
+    ),
     presets: database.collection<PresetDoc>("presets"),
     modelPricing: database.collection<ModelPricingDoc>("model_pricing"),
     rateLimits: database.collection<RateLimitDoc>("rate_limits"),

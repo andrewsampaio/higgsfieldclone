@@ -23,6 +23,7 @@ export type CreditConfig = { markup: number; creditUsd: number }
 
 export type Quote = {
   credits: number
+  /** Pricing-table key of the endpoint (see priceKey). */
   path: string
   units: number
   /** Units were a guess (source length unknown); finalize refunds any overcharge. */
@@ -30,6 +31,17 @@ export type Quote = {
   /** units = unitScale × source seconds + unitOffset, for the finalize true-up. */
   unitScale: number
   unitOffset: number
+}
+
+/**
+ * The pricing-table key for a request. Higgsfield keeps bare endpoint paths
+ * (the static table, `pnpm pricing:sync` and stored admin overrides use
+ * them); every other provider's paths are prefixed `provider:`.
+ */
+export function priceKey(request: PlatformRequest): string {
+  return request.provider === "higgsfield"
+    ? request.path
+    : `${request.provider}:${request.path}`
 }
 
 export function toCreditTable(
@@ -226,8 +238,9 @@ export function quoteRequest(
   media: MediaItem[],
   table: CreditTable
 ): Quote {
-  const rule = table[request.path]
-  if (!rule) throw new PricingUnavailableError(request.path)
+  const key = priceKey(request)
+  const rule = table[key]
+  if (!rule) throw new PricingUnavailableError(key)
   const { units, provisional, unitScale, unitOffset } = billableUnits(
     rule,
     request.body,
@@ -238,7 +251,7 @@ export function quoteRequest(
     credits: roundCredits(
       rule.credits * units * factorFor(rule, request.body) + extras
     ),
-    path: request.path,
+    path: key,
     units,
     provisional,
     unitScale,
