@@ -53,6 +53,7 @@ export function StoryEditor({
     initial.shots[0]?.id ?? null
   )
   const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState(initial.story.title)
 
   const uploads = useUploads((state) => state.uploads)
@@ -75,14 +76,18 @@ export function StoryEditor({
     setStory(result.data)
   }
 
+  // One add at a time, and from the current list: a second add that lands
+  // late must neither drop a shot nor steal the selection.
   const addShot = async () => {
+    if (adding) return
+    setAdding(true)
     setError(null)
     const result = await addShotAction(story.id, {
       characterIds: selected?.characterIds ?? [],
       ...(selected?.setId ? { setId: selected.setId } : {}),
-    })
+    }).finally(() => setAdding(false))
     if (!result.ok) return fail(result.error)
-    setShots([...shots, result.data])
+    setShots((current) => [...current, result.data])
     setSelectedId(result.data.id)
   }
 
@@ -255,7 +260,7 @@ export function StoryEditor({
               </li>
             ))}
           </ol>
-          <Button variant="secondary" onClick={addShot}>
+          <Button variant="secondary" disabled={adding} onClick={addShot}>
             <Plus /> Add shot
           </Button>
         </nav>
@@ -280,8 +285,8 @@ export function StoryEditor({
                 sets={sets}
                 library={library}
                 onShotChange={(next) =>
-                  setShots(
-                    shots.map((shot) => (shot.id === next.id ? next : shot))
+                  setShots((current) =>
+                    current.map((shot) => (shot.id === next.id ? next : shot))
                   )
                 }
                 onShotsChange={setShots}
@@ -290,7 +295,7 @@ export function StoryEditor({
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
               <p>Start with the first shot of your story.</p>
-              <Button onClick={addShot}>
+              <Button disabled={adding} onClick={addShot}>
                 <Plus /> Add the first shot
               </Button>
             </div>

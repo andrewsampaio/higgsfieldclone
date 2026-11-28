@@ -38,9 +38,13 @@ test("create a story, generate a draft, approve it and see the next shot go stal
   ).toBeVisible()
 
   // Two more shots, each continuing from the one before.
-  await page.getByRole("button", { name: "Add shot" }).click()
-  await page.getByRole("button", { name: "Add shot" }).click()
+  const addShot = page.getByRole("button", { name: "Add shot" })
+  await addShot.click()
+  await expect(page.getByRole("button", { name: /Shot 2 · 5 s/ })).toBeVisible()
+  await addShot.click()
+  await expect(page.getByRole("button", { name: /Shot 3 · 5 s/ })).toBeVisible()
   await page.getByRole("button", { name: /Shot 1 · 5 s/ }).click()
+  await expect(page.getByRole("heading", { name: "Shot 1" })).toBeVisible()
 
   await page.getByRole("button", { name: /Generate draft/ }).click()
   await expect(page.getByText("Generating")).toBeVisible()
