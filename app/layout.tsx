@@ -92,7 +92,10 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const { user, credits, pricing } = await bootstrap()
   return (
+    // Browser extensions add attributes to <html> before React hydrates; this
+    // ignores mismatches on this one element only, never its children.
     <html
+      suppressHydrationWarning
       lang="en"
       data-theme="default-dark"
       className={cn(

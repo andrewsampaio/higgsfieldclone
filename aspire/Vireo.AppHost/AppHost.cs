@@ -7,6 +7,8 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
 const string repoRoot = "../..";
+// Local test account: admin, Ultra plan, credits reset on every start.
+const string devAccount = "admin@vireo.test";
 
 var mongo = builder.AddMongoDB("mongo")
     .WithReplicaSet("vireo")
@@ -24,6 +26,14 @@ var dbInit = builder.AddJavaScriptApp("db-init", repoRoot, "db:init")
     .WithEnvironment("MONGODB_DB", "vireo-studio")
     .WaitFor(mongo);
 
+// Creates or refreshes the test account, then exits (scripts/dev-account.ts).
+var account = builder.AddJavaScriptApp("dev-account", repoRoot, "dev:account")
+    .WithPnpm()
+    .WithEnvironment("MONGODB_URI", mongo)
+    .WithEnvironment("MONGODB_DB", "vireo-studio")
+    .WithEnvironment("DEV_ACCOUNT_EMAIL", devAccount)
+    .WaitForCompletion(dbInit);
+
 var web = builder.AddJavaScriptApp("web", repoRoot, "dev")
     .WithPnpm()
     .WithHttpEndpoint(port: 3100, env: "PORT", isProxied: false)
@@ -37,9 +47,11 @@ var web = builder.AddJavaScriptApp("web", repoRoot, "dev")
     .WithEnvironment("AUTH_URL", "http://localhost:3100")
     .WithEnvironment("AUTH_SECRET", builder.AddParameter("auth-secret", secret: true))
     .WithEnvironment("SIGNUP_BONUS_CREDITS", "200")
+    .WithEnvironment("ADMIN_EMAILS", devAccount)
     .WithEnvironment("E2E_TEST_MODE", "true")
     .WaitFor(mongo)
     .WaitForCompletion(dbInit)
+    .WaitForCompletion(account)
     .WaitFor(mock);
 
 builder.Build().Run();
