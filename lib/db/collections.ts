@@ -264,6 +264,90 @@ export interface DevMailDoc {
   createdAt: Date
 }
 
+/* ── Stories (docs/spec-story-studio.md, P3) ────────────────────────────── */
+
+/** An image the user owns (an upload or one of their outputs), by display URL. */
+export interface OwnedImage {
+  url: string
+}
+
+/** A recurring person or mascot, reused across stories. */
+export interface CharacterDoc {
+  _id: ObjectId
+  userId: ObjectId
+  name: string
+  /** Look and wardrobe, written into every prompt the character appears in. */
+  profile: string
+  /** Reference images; `isSheet` marks the character sheet. */
+  images: (OwnedImage & { isSheet: boolean })[]
+  createdAt: Date
+  updatedAt: Date
+}
+
+/** A recurring location ("set" as on a film set). */
+export interface SetDoc {
+  _id: ObjectId
+  userId: ObjectId
+  name: string
+  profile: string
+  images: OwnedImage[]
+  createdAt: Date
+  updatedAt: Date
+}
+
+export const STORY_ASPECTS = ["9:16", "16:9", "1:1"] as const
+export type StoryAspect = (typeof STORY_ASPECTS)[number]
+
+export interface StoryDoc {
+  _id: ObjectId
+  userId: ObjectId
+  projectId?: ObjectId | null
+  title: string
+  /** The whole script as free text. */
+  script: string
+  /** The cast and locations this story may use, in display order. */
+  characterIds: ObjectId[]
+  setIds: ObjectId[]
+  aspectRatio: StoryAspect
+  /** Video model every shot generates with. */
+  modelId: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type ShotTransition = "continuous" | "cut"
+
+export interface ShotDoc {
+  _id: ObjectId
+  userId: ObjectId
+  storyId: ObjectId
+  /** 0-based position in the story; contiguous. */
+  order: number
+  /** What happens in the shot. */
+  action: string
+  /** Framing and camera movement. */
+  camera?: string
+  lines: { characterId: ObjectId; text: string }[]
+  /** Who is on screen; a subset of the story's cast. */
+  characterIds: ObjectId[]
+  setId?: ObjectId
+  durationSec: number
+  /** "continuous" starts from the previous shot's last frame. */
+  transition: ShotTransition
+  startFrame?: OwnedImage & { source: "previous" | "upload" | "generated" }
+  endFrame?: OwnedImage
+  extraMedia: GenerationMedia[]
+  /** The generations chosen as this shot's draft and final. */
+  draftGenerationId?: ObjectId
+  finalGenerationId?: ObjectId
+  /** Last frame of the approved generation, which opens the next shot. */
+  lastFrame?: OwnedImage
+  /** True when the shot it continues from changed after it was made. */
+  stale: boolean
+  createdAt: Date
+  updatedAt: Date
+}
+
 /* ── Typed accessors ─────────────────────────────────────────────────────── */
 
 export async function collections() {
@@ -272,6 +356,10 @@ export async function collections() {
     users: database.collection<UserDoc>("users"),
     generations: database.collection<GenerationDoc>("generations"),
     projects: database.collection<ProjectDoc>("projects"),
+    characters: database.collection<CharacterDoc>("characters"),
+    sets: database.collection<SetDoc>("sets"),
+    stories: database.collection<StoryDoc>("stories"),
+    shots: database.collection<ShotDoc>("shots"),
     uploads: database.collection<UploadDoc>("uploads"),
     ledger: database.collection<LedgerDoc>("credit_ledger"),
     stripeEvents: database.collection<StripeEventDoc>("stripe_events"),

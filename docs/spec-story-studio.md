@@ -11,7 +11,7 @@ Conferida contra o código em 2026-11-28. Resultado por pacote:
 | Pacote | Pode começar? | O que falta |
 |---|---|---|
 | P1 camada de provedor | **Concluído** (4.4) | nada |
-| P3 dados de histórias | Sim, depois do P1 | nada |
+| P3 dados de histórias | **Concluído** (6.1) | nada |
 | P0 testes manuais | Não | chaves da Runware e da ElevenLabs, criadas pelo dono do produto |
 | P2 adaptador Runware | Parcial | o cliente e os uploads próprios (5.4) podem ser feitos com o mock; o mapeador final depende de S1 e S5 |
 | P4 painel do plano | Depois de P2 e P3 | a redação do bloco de papéis depende de S1 |
@@ -298,6 +298,21 @@ interface ShotDoc {
 Ações de servidor em `app/actions/stories.ts` (criar, editar, ordenar, apagar) seguindo o padrão de `app/actions/projects.ts`: `requireUser`, validação com zod, resultado tipado.
 
 Critério de aceite: testes de unidade para criação, reordenação e isolamento por usuário.
+
+### 6.1 Como ficou (implementado em 2026-11-28)
+
+Código em `lib/stories/` (`cast.ts` para personagens e cenários, `stories.ts` para histórias e planos, `view.ts` com os tipos que o navegador recebe) e ações em `app/actions/stories.ts`. Testes em `tests/stories.test.ts`.
+
+Diferenças em relação ao texto acima:
+
+- **Imagens** guardam só a URL de exibição, sem `key`: a posse é conferida com `resolveOwnedMedia` (upload ou saída do próprio usuário), e o arquivo continua pertencendo ao upload ou à geração.
+- **Adiado para quem usa**: `CharacterDoc.voiceId` e `lines[].takeId` ficam para o P5; `GenerationDoc.shotId`, `parentGenerationId` e `providerMeta` ficam para o P4 e o P2.
+- **Modelo padrão** da história é `seedance-2.5` (a entrada atual do Higgsfield) até existir a entrada da Runware; qualquer modelo de vídeo do catálogo é aceito.
+- **Ordem dos planos**: começa em 0 e não tem buracos. Criar, reordenar e apagar rodam em transação que também grava a história, então edições simultâneas na mesma história se serializam.
+- **Planos desatualizados**: um plano `continuous` fica `stale` sempre que o plano anterior a ele muda, ao reordenar ou ao apagar um plano. O primeiro plano novo nasce `cut`, os seguintes `continuous`.
+- **Regras de referência**: o plano só usa personagens do elenco da história e cenários da história; só quem está em cena tem falas. Apagar um personagem ou cenário que algum plano usa é recusado com a mensagem do motivo; tirar alguém do elenco da história também.
+- **Limites**: 200 personagens, cenários e histórias por usuário; 60 planos por história; 20 no elenco; 10 falas por plano; duração de 4 a 30 s.
+- **Atualizações parciais** usam esquemas sem valores padrão: o Zod 4 aplica `.default()` mesmo dentro de `.partial()` e apagaria campos não enviados. Há teste para isso.
 
 ## 7. P4: painel do plano
 
