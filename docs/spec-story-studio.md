@@ -4,6 +4,29 @@ Data: 2026-11-28. Estado: pronta para implementar. Nada desta spec existe no có
 
 Esta spec é autossuficiente: quem implementa não precisa de outra conversa. Leia antes `AGENTS.md`, `README.md`, `docs/decisions.md` e `docs/model-catalog.md`. O contexto de produto está em `docs/spec-diferenciacao.md`.
 
+## 0. Estado de prontidão
+
+Conferida contra o código em 2026-11-28. Resultado por pacote:
+
+| Pacote | Pode começar? | O que falta |
+|---|---|---|
+| P1 camada de provedor | Sim | nada |
+| P3 dados de histórias | Sim, depois do P1 | nada |
+| P0 testes manuais | Não | chaves da Runware e da ElevenLabs, criadas pelo dono do produto |
+| P2 adaptador Runware | Parcial | o cliente e os uploads próprios (5.4) podem ser feitos com o mock; o mapeador final depende de S1 e S5 |
+| P4 painel do plano | Depois de P2 e P3 | a redação do bloco de papéis depende de S1 |
+| P5 Voice Studio | Depois de P1 e P3 | decisão D4 (preço) e S7 |
+| P6 áudio no vídeo | Não | S2, S3 e S4 escolhem o caminho |
+| P7 exportação | Parcial | arquivo único depende de D1 |
+
+Ordem recomendada: P1, P3, e em paralelo o P0 assim que houver chaves.
+
+Decisões já tomadas pelo dono do produto:
+
+- Provedor de vídeo do primeiro teste: Runware, com Seedance 2.5.
+- Voicebox fica fora do primeiro momento (8.4.2).
+- **O visual do frontend fica como está hoje.** As telas novas usam os componentes e estilos atuais do repositório. O design system "Fotograma" e a troca de nome da plataforma não fazem parte desta spec.
+
 ## 1. Objetivo
 
 Permitir que uma pessoa produza, dentro do Vireo, um vídeo narrativo de vários planos com os mesmos personagens e com falas em português brasileiro gravadas por um humano e convertidas para a voz de cada personagem.
@@ -96,6 +119,8 @@ Erros comuns (`PlatformError`, `AmbiguousSubmitError`, `PlatformNotConfiguredErr
 
 `lib/providers/index.ts` exporta `provider(id)` e `setProviderForTests(id, impl)`.
 
+Pontos de chamada a migrar (todos os usos de `higgsfield()` fora de `lib/higgsfield`): `submit.ts` (estimate e submit), `finalize.ts` (status), `reconcile.ts` e `cancel.ts` (cancel), e `lib/uploads.ts` (`createUpload`). No P1 o upload continua usando o endpoint do Higgsfield, atrás de um método opcional `createUpload` no provedor; a troca por upload próprio é do P2 (5.4).
+
 ### 4.2 Mudanças no catálogo e no banco
 
 - `PlatformRequest` em `generation/catalog/types.ts` ganha `provider: ProviderId`. Todos os mapeadores atuais devolvem `"higgsfield"`.
@@ -142,6 +167,17 @@ Restrição documentada: `frameImages` não pode ser usado com `referenceImages`
 
 Referências são citadas no prompt por ordem: `@Image1`, `@Video1`, `@Audio1`.
 
+Chave de caminho: `PlatformRequest.path` passa por `isModelPath`, que só aceita letras, dígitos, `.`, `_`, `/` e `-`. O identificador da Runware tem `:` e `@`, então o caminho é um apelido nosso e o identificador vai no corpo:
+
+| `path` (chave de preço) | `model` no corpo | Uso |
+|---|---|---|
+| `seedance-2.5/generate` | `bytedance:seedance@2.5` | texto, quadros ou referências |
+| `seedance-2.5/draft` | o mesmo, com `settings.draft` | rascunho |
+| `seedance-2.5/finalize` | o mesmo, com `inputs.draftId` | final a partir do rascunho |
+| `seedance-2.5/video` | o mesmo, com `inputs.video` | editar e estender |
+
+A chave completa na tabela de preços é `runware:seedance-2.5/generate`, e assim por diante.
+
 O mapeador tem dois modos, escolhidos automaticamente:
 
 | Modo | Quando | Como envia |
@@ -166,8 +202,21 @@ Preços lidos (por segundo, texto ou imagem para vídeo): 480p US$ 0,104; 720p U
 - Rascunho: geração normal com `settings.draft: true`; o `draftId` devolvido fica em `GenerationDoc.providerMeta.draftId`.
 - Final: nova geração com `parentGenerationId` apontando para o rascunho e `inputs.draftId`; resolução escolhida no botão. É cobrada à parte e aparece como versão do mesmo plano.
 
-### 5.4 Critérios de aceite
+### 5.4 Uploads sem o Higgsfield
 
+Hoje o navegador envia arquivos direto para uma URL assinada **do Higgsfield** (`createUploadTicket` em `lib/uploads.ts` chama `higgsfield().createUpload`), e só depois o servidor copia para o R2. Sem o Higgsfield esse fluxo deixa de existir. Substituir por upload próprio:
+
+- **Produção (R2)**: `createUploadTicket` devolve uma URL de PUT pré-assinada do R2 (`@aws-sdk/s3-request-presigner`, dependência nova) para a chave `u/<userId>/uploads/<id>`. O formato do tíquete e o token HMAC continuam os mesmos, então o cliente não muda. `recordUpload` deixa de copiar e passa a ler o objeto para medir tamanho e duração.
+- **Desenvolvimento local**: rota `PUT /api/upload/local/[id]`, só fora de produção, que grava em `.data/media`.
+- **`UploadDoc.platformUrl`** deixa de ser obrigatório; a unicidade passa a ser pela chave do objeto.
+- **URL que o provedor lê**: em `resolveOwnedMedia`, a escolha de URL (`fetchableOutputUrl`) passa a ser por provedor. Para a Runware em produção é a URL pública do R2; em desenvolvimento local o adaptador sobe os bytes por `mediaStorage` na hora do envio e usa o `mediaUUID` devolvido.
+- **CORS do R2**: liberar `GET` e `PUT` para a origem do app; o `GET` é necessário para extrair o último quadro no navegador (7.4).
+
+Manter o caminho antigo enquanto o provedor ativo for o Higgsfield.
+
+### 5.5 Critérios de aceite
+
+- Um upload de imagem, um de vídeo e um de áudio funcionam sem credenciais do Higgsfield, em produção e em desenvolvimento.
 - Um plano de 5 s gera de ponta a ponta pela Runware em desenvolvimento, com webhook e sem webhook.
 - Envio com timeout simulado é resolvido pelo reconciliador sem cobrança dupla e sem reembolso indevido.
 - Teste de mapeador cobre os dois modos e a ordem das referências.
@@ -241,6 +290,7 @@ Critério de aceite: testes de unidade para criação, reordenação e isolament
 
 - `app/(studio)/stories/page.tsx`: lista de histórias.
 - `app/(studio)/stories/[id]/page.tsx`: à esquerda, a faixa de planos em ordem; ao centro, o painel do plano selecionado; à direita, elenco e cenários.
+- O visual é o atual do repositório (tema escuro, tokens existentes). Não aplicar o design system "Fotograma" nem renomear a marca.
 - Reaproveitar os componentes de `components/studio` (`PromptBox`, `AssetLibraryModal`, `SettingsDialog`, `UserGenerations`); não criar substitutos (regra de `components/studio/AGENTS.md`).
 
 ### 7.2 Bandeja única de mídia
@@ -253,6 +303,14 @@ Hoje `components/generator/media-zone.tsx` mostra abas exclusivas "Frames" e "Re
 - os limites vêm de `model.roles` e `maxTotalMedia`.
 
 A validação continua em `toPlatform`, no cliente e de novo no servidor.
+
+O que muda no catálogo para isso funcionar:
+
+- A entrada nova do Seedance 2.5 pela Runware **não declara `mediaModes`** (são eles que criam as abas) e declara `unifiedTray: true` em `ModelEntry`.
+- O mapeador novo **não chama `assertFramesOrReferences`**, que hoje recusa quadros junto com referências; a regra "quadro final exige quadro inicial" continua.
+- `inferInputMode`, `inputRoles` e `validateMedia` em `media-inputs.ts` já tratam modelo sem modos; conferir com teste que aceitam `start`, `end`, `reference` e `audio` no mesmo plano.
+- `changeImageRole` já troca o papel de uma imagem; o menu "Usar como" o reaproveita.
+- As entradas atuais do Higgsfield ficam como estão.
 
 ### 7.3 Montagem automática do pedido
 
@@ -327,7 +385,7 @@ interface AudioTakeDoc {
 ### 8.2 Gravação
 
 - Componente `components/voice/recorder.tsx`: mostra a fala a ler, grava pelo microfone (`MediaRecorder`), permite ouvir, refazer e cortar início e fim.
-- Converter no navegador para WAV mono 16 bits antes do upload: o contrato de upload (`generation/upload-contract.ts`) só aceita `audio/wav`. Acrescentar `audio/mpeg` à lista para permitir envio de arquivos prontos.
+- Converter no navegador para WAV mono 16 bits antes do upload: o contrato de upload (`generation/upload-contract.ts`) só aceita `audio/wav`. Acrescentar `audio/mpeg` à lista para permitir envio de arquivos prontos, e com isso escrever `probeMp3` em `lib/storage/probe.ts`: hoje a duração de áudio só é medida para WAV, e sem duração não há preço nem duração de plano.
 - Dois modos: uma gravação por fala, ou **uma gravação do roteiro inteiro**, dividida depois por fala com os tempos da transcrição (8.4).
 - Limite: 5 minutos por gravação (limite do conversor de voz por segmento).
 
@@ -363,7 +421,15 @@ Como a chamada é síncrona e pode levar dezenas de segundos:
 - o resultado é gravado no R2 e a geração é finalizada pelo caminho único de `finalize.ts`;
 - se a geração ficar parada além do prazo, o reconciliador marca falha e reembolsa. **Não** reexecuta: a conversão não é idempotente.
 
-Preço: regra `per: "second"` com unidades lidas da duração do áudio de entrada (o campo `durationSec` de `MediaItem` já é medido no servidor).
+Preço: regra `per: "second"` com unidades lidas da duração do áudio de entrada. **Isso exige mudança em `lib/billing/price.ts`**: `generatedUnits` só lê a duração da mídia com papel `source`, e `ROLE_KIND` define `source` como vídeo. Acrescentar a `PriceRule` o campo `unitsFromRole?: MediaRole` (aqui, `"audio"`), com teto de 300 s, e teste em `tests/pricing.test.ts`.
+
+Entradas de catálogo de áudio, o que precisa de atenção:
+
+- **Papel de mídia**: o áudio de entrada usa o papel `audio` (`roles: { audio: 1 }`, `requiredRoles: ["audio"]`), sem prompt.
+- **Voz escolhida**: `ModelEntry.settings` só aceita enum, faixa e booleano fixos, e `parseSettings` descarta chaves desconhecidas. A voz é um dado do usuário, então não cabe ali. Acrescentar `voiceId` opcional ao `submitSchema`; o servidor confere que o `VoiceDoc` é do usuário e passa o `providerVoiceId` ao mapeador por um campo novo `GenerationPlane.voice`.
+- **Formato de saída**: a ElevenLabs devolve MP3 por padrão; WAV e PCM em 44,1 kHz exigem plano Pro ou superior. Pedir `mp3_44100_128`, guardar como `audio/mpeg` e medir a duração com `probeMp3`. Se S2 mostrar que o Seedance não aceita MP3 como referência, converter para WAV no navegador antes de anexar ao plano.
+- **Plano da conta**: vozes da biblioteca não funcionam pela API no plano gratuito da ElevenLabs.
+- **Tempo de execução**: a rota que dispara a conversão em `after()` precisa de `export const maxDuration = 300`.
 
 ### 8.4.1 Provedores de voz: não depender de um só
 
