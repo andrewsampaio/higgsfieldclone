@@ -1,0 +1,43 @@
+// Local development stack for Vireo: MongoDB (single-node replica set, the app
+// uses transactions), the mock provider API and the Next.js app.
+// Run with `dotnet run` here, or set this project as startup in Visual Studio.
+
+#pragma warning disable ASPIREMONGODB001 // WithReplicaSet is experimental.
+
+var builder = DistributedApplication.CreateBuilder(args);
+
+const string repoRoot = "../..";
+
+var mongo = builder.AddMongoDB("mongo")
+    .WithReplicaSet("vireo")
+    .WithDataVolume("vireo-mongo");
+
+// Mock of the Higgsfield REST API (scripts/mock-higgsfield.ts).
+var mock = builder.AddJavaScriptApp("mock-higgsfield", repoRoot, "mock:higgsfield")
+    .WithPnpm()
+    .WithHttpEndpoint(port: 4010, env: "MOCK_HF_PORT", isProxied: false);
+
+// Creates indexes and seeds the Effects presets, then exits (scripts/db-init.ts).
+var dbInit = builder.AddJavaScriptApp("db-init", repoRoot, "db:init")
+    .WithPnpm()
+    .WithEnvironment("MONGODB_URI", mongo)
+    .WithEnvironment("MONGODB_DB", "vireo-studio")
+    .WaitFor(mongo);
+
+var web = builder.AddJavaScriptApp("web", repoRoot, "dev")
+    .WithPnpm()
+    .WithHttpEndpoint(port: 3100, env: "PORT", isProxied: false)
+    .WithEnvironment("MONGODB_URI", mongo)
+    .WithEnvironment("MONGODB_DB", "vireo-studio")
+    .WithEnvironment("HF_API_BASE_URL", mock.GetEndpoint("http"))
+    .WithEnvironment("HF_CREDENTIALS", "mock:mock")
+    .WithEnvironment("APP_URL", "http://localhost:3100")
+    .WithEnvironment("AUTH_URL", "http://localhost:3100")
+    .WithEnvironment("AUTH_SECRET", builder.AddParameter("auth-secret", secret: true))
+    .WithEnvironment("SIGNUP_BONUS_CREDITS", "200")
+    .WithEnvironment("E2E_TEST_MODE", "true")
+    .WaitFor(mongo)
+    .WaitForCompletion(dbInit)
+    .WaitFor(mock);
+
+builder.Build().Run();
