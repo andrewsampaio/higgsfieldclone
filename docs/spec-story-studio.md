@@ -530,6 +530,41 @@ Teste adicional do P0:
 
 Ordem de implementação do P5: ElevenLabs primeiro, com todas as capacidades; o segundo provedor de conversão entra se S9 passar. As capacidades continuam declaradas por provedor no catálogo, para que acrescentar o Voicebox depois não exija mudar a interface.
 
+### 8.4.4 Ferramentas locais para pt-BR (candidatas)
+
+Levantamento de 2026-11-28, por busca e leitura de páginas públicas; nada foi instalado nem executado. Não muda a ordem do P5: ElevenLabs continua sendo o primeiro provedor. Estas ferramentas entram depois, na fase de uso próprio, se passarem nos testes abaixo.
+
+Motivo: a camada de voz e texto é onde os concorrentes são fracos em português, e os modelos cabem numa máquina comum. Rodando local, a voz clonada e as gravações não saem da máquina, o custo por minuto é zero e dá para ajustar um modelo a um sotaque brasileiro específico. A geração de vídeo com fala continua hospedada (Runware): não há equivalente aberto que caiba na máquina de referência.
+
+Máquina de referência (a do dono do produto): GPU NVIDIA RTX 5070 Laptop com 8 GB de VRAM, 64 GB de RAM.
+
+| Função | Ferramenta | Licença | Cabe em 8 GB | Substitui | Observação para pt-BR |
+|---|---|---|---|---|---|
+| Conversão de voz sobre gravação humana | Seed-VC | conferir no repositório | sim | ElevenLabs voice changer (US$ 0,12/min) | Clona com 1 a 30 s de referência, sem treino; tem modelo de conversão de sotaque. Sem benchmark em português |
+| Conversão de voz com voz treinada | RVC | MIT | sim | idem | Exige treinar um modelo por personagem; a voz fica mais estável |
+| Texto para fala com voz clonada | OmniVoice BR-PT | Apache 2.0 (repositório auxiliar com acesso por formulário) | sim | ElevenLabs texto para fala | Ajuste feito para português brasileiro; taxa de erro informada pelo próprio autor |
+| Texto para fala com voz clonada | F5-TTS, checkpoint pt-br | conferir no repositório | sim | idem | Já usado como base para ajuste de sotaque regional (Paraíba) |
+| Texto para fala com voz clonada | Chatterbox Multilingual | MIT | sim | idem | Já disponível dentro do Voicebox (8.4.2) |
+| Vozes prontas e leves | Kokoro, Kitsune-TTS | Apache 2.0 (Kokoro) | sim, até em CPU | vozes de biblioteca | Sem clonagem; servem para narração em off |
+| Transcrição com tempo por palavra | Whisper large-v3 com WhisperX | MIT (Whisper) | sim | ElevenLabs Scribe (US$ 0,20/h) | Base das legendas (9.5) e da divisão da gravação única em falas (8.2). Não pesquisado nesta data; vem de conhecimento geral |
+| Sincronia labial | MuseTalk 1.5 | MIT | no limite (cerca de 8 GB) | caminho B da seção 9.4 | Rápido; resolução de rosto baixa (256×256) |
+| Sincronia labial de mais qualidade | LatentSync 1.6 | fontes divergem (Apache 2.0 ou OpenRAIL++) | não (cerca de 18 GB) | idem | Só em GPU sob demanda; conferir a licença antes de uso comercial |
+| Legendas e montagem | FFmpeg | LGPL/GPL conforme a compilação | sim (CPU) | decisão D1 | Não pesquisado nesta data |
+
+Fora da lista, de propósito: modelos de vídeo abertos (pedem GPU de 16 a 24 GB e não falam português com sincronia labial) e modelo de linguagem local para roteiro (um modelo hospedado escreve melhor em pt-BR; local só para checagens simples).
+
+**Como integrar:** cada ferramenta roda como serviço à parte e entra como mais um `GenerationProvider`, com as mesmas regras do Voicebox em 8.4.2: só o nosso servidor acessa, em rede privada; o isolamento por usuário é nosso; a saída é copiada para o nosso armazenamento. `VoiceDoc.provider` ganha um valor por serviço adotado (por exemplo `"seedvc"`). O consentimento de clonagem (`VoiceConsentDoc`) vale igual para vozes locais.
+
+Testes adicionais, com a mesma gravação de S7. Não bloqueiam o P5:
+
+| # | Pergunta | Como testar | Se passar |
+|---|---|---|---|
+| S10 | O Seed-VC preserva ritmo e sotaque em pt-BR? | Converter a gravação de S7; comparar duração (critério de 3% de 8.6) e ouvir ao lado da ElevenLabs | Seed-VC vira provedor de conversão e a ElevenLabs passa a ser opcional |
+| S11 | O Whisper com WhisperX acerta os tempos por palavra em pt-BR? | Transcrever a gravação de três falas de 8.6 e conferir a divisão | Transcrição local substitui a hospedada |
+| S12 | Qual voz clonada por texto soa melhor em pt-BR? | Mesma frase e mesma amostra em OmniVoice BR-PT, F5-TTS pt-br e Chatterbox Multilingual | A melhor vira o provedor local de texto para fala |
+
+Ordem sugerida: S10 primeiro, porque a conversão sobre gravação humana é o centro do pedido e o Voicebox não a resolve.
+
 ### 8.5 Fluxo na interface
 
 No painel do plano, cada fala tem:
@@ -641,6 +676,7 @@ Acrescentadas por esta spec:
 - Limites de tamanho de upload, retenção de saída e código de erro de moderação na Runware.
 - Latência da conversão de voz e campos de `voice_settings`.
 - Os preços de 720p e acima do Seedance 2.5 na Runware foram lidos da página do modelo, não da lista de preços.
+- Nenhuma ferramenta local de 8.4.4 foi instalada ou executada. Qualidade em pt-BR, uso real de VRAM e licenças marcadas "conferir" estão por verificar.
 
 ## Fontes
 
@@ -658,3 +694,10 @@ Acrescentadas por esta spec:
 - ElevenLabs, isolar voz: https://elevenlabs.io/docs/api-reference/audio-isolation/convert.md
 - ElevenLabs, preços: https://elevenlabs.io/pricing/api
 - fal, Chatterbox: https://fal.ai/models/fal-ai/chatterbox/speech-to-speech
+- Seed-VC: https://raw.githubusercontent.com/Plachtaa/seed-vc/main/README.md
+- RVC: https://en.wikipedia.org/wiki/Retrieval-based_Voice_Conversion
+- OmniVoice BR-PT: https://huggingface.co/edwixx/omnivoice-brpt-v15
+- F5-TTS, checkpoints de sotaque da Paraíba: https://huggingface.co/acidente/fala_pb_checkpoints
+- Kitsune-TTS: https://huggingface.co/Heitorkk2/Kitsune-TTS-V1
+- Modelos locais de fala comparados: https://localaimaster.com/blog/best-local-tts-models
+- LatentSync 1.6 e MuseTalk 1.5: https://studio.aifilms.ai/blog/latentsync-1-6-musetalk-1-5-open-source-lip-sync-dubbing
