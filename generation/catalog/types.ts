@@ -55,8 +55,14 @@ export type PlatformPaths = {
   reference?: string
 }
 
-/** Platform request: model path (appended to HF_API_BASE_URL) and JSON body. */
-export type PlatformRequest = { path: string; body: Record<string, unknown> }
+/** Generation providers the server can send a request to. */
+export type ProviderId = "higgsfield" | "runware" | "elevenlabs"
+
+/** What a model's mapper builds: the provider's endpoint path and JSON body. */
+export type PlatformCall = { path: string; body: Record<string, unknown> }
+
+/** A request ready to send: `toPlatform` adds the model's provider. */
+export type PlatformRequest = PlatformCall & { provider: ProviderId }
 
 export type ModelEntry = {
   id: string
@@ -78,7 +84,20 @@ export type ModelEntry = {
   /** Submit paths when the shared mapper is enough. */
   paths?: PlatformPaths
   /** Custom mapper; wins over `paths`. Throw an Error to reject an invalid combination. */
-  toPlatform?: (plane: GenerationPlane) => PlatformRequest
+  toPlatform?: (plane: GenerationPlane) => PlatformCall
+  /** Provider that serves this model; Higgsfield when unset. */
+  platform?: ProviderId
+  /**
+   * One media tray where each item picks its role (reference, start, end),
+   * instead of exclusive Frames / References tabs. The mapper decides how
+   * the mix is sent.
+   */
+  unifiedTray?: boolean
+  /**
+   * Not offered in pickers or the surface nav: used only where the studio
+   * supplies what the generic UI can't (a character's voice).
+   */
+  hidden?: boolean
   /** Brand file name in /public/model-icons (without .svg). */
   icon?: string
   /** Picker order, lower first. Unset sorts last. */
@@ -108,4 +127,11 @@ export type GenerationPlane = {
   prompt: { text: string }
   media: Partial<Record<MediaRole, MediaItem[]>>
   settings: Record<string, unknown>
+  /**
+   * Finalize this draft instead of generating anew. Set by the server from a
+   * finished draft the user owns; the browser can't name a provider id.
+   */
+  draft?: { id: string; seconds: number }
+  /** The provider's id for the user's chosen voice. Set by the server only. */
+  voice?: { providerVoiceId: string }
 }

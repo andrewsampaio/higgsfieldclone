@@ -6,13 +6,19 @@ import {
 } from "@/generation/upload-contract"
 import { env } from "@/lib/env"
 
+import {
+  AmbiguousSubmitError,
+  asRecord,
+  PlatformError,
+  PlatformNotConfiguredError,
+} from "../errors"
 import type {
   Estimate,
   PlatformArtifact,
   QueuedRequest,
   RequestStatus,
   UploadTicket,
-} from "./types"
+} from "../types"
 
 /**
  * Thin server-side client for the Higgsfield REST API
@@ -36,35 +42,6 @@ export class EstimateDescriptionError extends Error {
     super("This endpoint is priced by description, not by estimate")
     this.name = "EstimateDescriptionError"
     this.description = description
-  }
-}
-
-export class PlatformError extends Error {
-  readonly status: number
-  readonly body: unknown
-  readonly correlationId?: string
-
-  constructor(status: number, body: unknown, correlationId?: string) {
-    super(messageFromBody(status, body))
-    this.name = "PlatformError"
-    this.status = status
-    this.body = body
-    this.correlationId = correlationId
-  }
-}
-
-/** The request may or may not have reached the platform (timeout, network, 502/504). */
-export class AmbiguousSubmitError extends Error {
-  constructor(readonly cause: unknown) {
-    super("The platform did not confirm the submission.")
-    this.name = "AmbiguousSubmitError"
-  }
-}
-
-export class PlatformNotConfiguredError extends Error {
-  constructor() {
-    super("HF_CREDENTIALS is not set, so generation is disabled.")
-    this.name = "PlatformNotConfiguredError"
   }
 }
 
@@ -250,7 +227,8 @@ let shared: HiggsfieldClient | undefined
 export function higgsfield(): HiggsfieldClient {
   if (shared) return shared
   const value = env()
-  if (!value.HF_CREDENTIALS) throw new PlatformNotConfiguredError()
+  if (!value.HF_CREDENTIALS)
+    throw new PlatformNotConfiguredError("HF_CREDENTIALS")
   shared = createHiggsfieldClient({
     credentials: value.HF_CREDENTIALS,
     baseUrl: value.HF_API_BASE_URL,
@@ -275,8 +253,6 @@ function mapQueued(payload: unknown): QueuedRequest {
   return {
     status: stringField(data, "status") ?? "queued",
     requestId,
-    statusUrl: stringField(data, "status_url") ?? "",
-    cancelUrl: stringField(data, "cancel_url") ?? "",
   }
 }
 
@@ -327,12 +303,6 @@ function mapStatus(payload: unknown): RequestStatus {
   }
 }
 
-export function asRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-}
-
 function stringField(
   value: Record<string, unknown>,
   key: string
@@ -349,14 +319,4 @@ async function readJson(response: Response): Promise<unknown> {
   } catch {
     return text
   }
-}
-
-function messageFromBody(status: number, body: unknown): string {
-  const detail = asRecord(body).detail
-  if (typeof detail === "string" && detail) return detail
-  if (Array.isArray(detail) && detail.length) {
-    const first = asRecord(detail[0])
-    if (typeof first.msg === "string") return first.msg
-  }
-  return `Platform request failed (${status})`
 }

@@ -187,7 +187,7 @@ describe("finalize", () => {
     const view = await submitGeneration(user, image())
     const { generations } = await collections()
     const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-    fake.complete(doc!.hfRequestId!, "image", 1)
+    fake.complete(doc!.providerRequestId!, "image", 1)
     expect(await finalizeGeneration(doc!._id)).toBe("completed")
     const [done] = await generationStatuses(user.objectId, [view.id])
     expect(done!.status).toBe("completed")
@@ -210,7 +210,7 @@ describe("finalize", () => {
       const view = await submitGeneration(user, image())
       const { generations } = await collections()
       const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-      const request = fake.requests.get(doc!.hfRequestId!)!
+      const request = fake.requests.get(doc!.providerRequestId!)!
       request.status = status
       request.error = status === "failed" ? "Generation failed" : undefined
       await Promise.all([
@@ -242,7 +242,7 @@ describe("finalize", () => {
     const view = await submitGeneration(user, image())
     const { generations } = await collections()
     const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-    fake.requests.get(doc!.hfRequestId!)!.status = "in_progress"
+    fake.requests.get(doc!.providerRequestId!)!.status = "in_progress"
     expect(await finalizeGeneration(doc!._id)).toBe("in_flight")
     const [after] = await generationStatuses(user.objectId, [view.id])
     expect(after!.status).toBe("in_progress")
@@ -253,7 +253,7 @@ describe("finalize", () => {
     const view = await submitGeneration(user, image())
     const { generations } = await collections()
     const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-    fake.complete(doc!.hfRequestId!, "image")
+    fake.complete(doc!.providerRequestId!, "image")
     const summary = await reconcile({ staleSeconds: 0 })
     expect(summary.finalized).toBe(1)
     const [after] = await generationStatuses(user.objectId, [view.id])
@@ -286,7 +286,7 @@ describe("finalize", () => {
     expect(view.cost).toBe(3329)
     const { generations } = await collections()
     const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-    fake.complete(doc!.hfRequestId!, "video") // 6-second output
+    fake.complete(doc!.providerRequestId!, "video") // 6-second output
     await finalizeGeneration(doc!._id)
     const [after] = await generationStatuses(user.objectId, [view.id])
     expect(after!.outputs[0]!.durationSec).toBe(6)
@@ -317,7 +317,7 @@ describe("cancel", () => {
     const view = await submitGeneration(user, image())
     const { generations } = await collections()
     const doc = await generations.findOne({ _id: new ObjectId(view.id) })
-    fake.requests.get(doc!.hfRequestId!)!.status = "in_progress"
+    fake.requests.get(doc!.providerRequestId!)!.status = "in_progress"
     await expect(cancelGeneration(user.objectId, doc!._id)).rejects.toThrow(
       /already started/
     )

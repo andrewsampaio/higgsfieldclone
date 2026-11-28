@@ -50,3 +50,11 @@ next-env.d.ts
 /_research/
 /docs/screens/*
 !/docs/screens/vireo-*
+
+# .NET Aspire AppHost
+aspire/**/bin/
+aspire/**/obj/
+
+# Visual Studio (Tailwind scans the repo and trips on locked index files)
+.vs/
+aspire/apphost.log

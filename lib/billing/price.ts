@@ -23,6 +23,7 @@ export type CreditConfig = { markup: number; creditUsd: number }
 
 export type Quote = {
   credits: number
+  /** Pricing-table key of the endpoint (see priceKey). */
   path: string
   units: number
   /** Units were a guess (source length unknown); finalize refunds any overcharge. */
@@ -30,6 +31,17 @@ export type Quote = {
   /** units = unitScale × source seconds + unitOffset, for the finalize true-up. */
   unitScale: number
   unitOffset: number
+}
+
+/**
+ * The pricing-table key for a request. Higgsfield keeps bare endpoint paths
+ * (the static table, `pnpm pricing:sync` and stored admin overrides use
+ * them); every other provider's paths are prefixed `provider:`.
+ */
+export function priceKey(request: PlatformRequest): string {
+  return request.provider === "higgsfield"
+    ? request.path
+    : `${request.provider}:${request.path}`
 }
 
 export function toCreditTable(
@@ -47,6 +59,7 @@ export function toCreditTable(
         ...(rule.sourceLength ? { sourceLength: true } : {}),
         ...(rule.factors ? { factors: rule.factors } : {}),
         ...(rule.inputVideo ? { inputVideo: rule.inputVideo } : {}),
+        ...(rule.unitsFromRole ? { unitsFromRole: rule.unitsFromRole } : {}),
         ...(rule.perItem
           ? {
               perItem: {
@@ -64,7 +77,13 @@ export function toCreditTable(
 
 type Unitized = Pick<
   PriceRule,
-  "per" | "field" | "defaultUnits" | "sourceLength" | "factors" | "inputVideo"
+  | "per"
+  | "field"
+  | "defaultUnits"
+  | "sourceLength"
+  | "factors"
+  | "inputVideo"
+  | "unitsFromRole"
 >
 
 type Units = {
@@ -86,6 +105,13 @@ function generatedUnits(
     fromSource: false,
   })
   if (rule.per === "request") return plain(1)
+  if (rule.unitsFromRole) {
+    const cap = rule.defaultUnits ?? 300
+    const input = media.find((item) => item.role === rule.unitsFromRole)
+    return input?.durationSec && input.durationSec > 0
+      ? plain(Math.min(cap, Math.max(1, Math.ceil(input.durationSec))))
+      : { units: cap, provisional: true, fromSource: false }
+  }
   const field =
     rule.field ?? (rule.per === "second" ? "duration" : "batch_size")
   const raw = body[field]
@@ -226,8 +252,9 @@ export function quoteRequest(
   media: MediaItem[],
   table: CreditTable
 ): Quote {
-  const rule = table[request.path]
-  if (!rule) throw new PricingUnavailableError(request.path)
+  const key = priceKey(request)
+  const rule = table[key]
+  if (!rule) throw new PricingUnavailableError(key)
   const { units, provisional, unitScale, unitOffset } = billableUnits(
     rule,
     request.body,
@@ -238,7 +265,7 @@ export function quoteRequest(
     credits: roundCredits(
       rule.credits * units * factorFor(rule, request.body) + extras
     ),
-    path: request.path,
+    path: key,
     units,
     provisional,
     unitScale,

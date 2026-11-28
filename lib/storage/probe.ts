@@ -15,6 +15,8 @@ export function probeMedia(buffer: Buffer, contentType: string): ProbeResult {
     if (contentType === "video/mp4" || contentType === "video/quicktime")
       return probeMp4(buffer)
     if (/audio\/(x-)?wav/.test(contentType)) return probeWav(buffer)
+    if (contentType === "audio/mpeg" || contentType === "audio/mp3")
+      return probeMp3(buffer)
   } catch {
     /* corrupt or truncated file: no metadata, not an error */
   }
@@ -165,4 +167,64 @@ export function probeWav(b: Buffer): ProbeResult {
     offset += 8 + size + (size % 2)
   }
   return {}
+}
+
+const MP3_BITRATES: Record<string, number[]> = {
+  // [version][layer] → kbps by index 1..14 (MPEG-1 and MPEG-2/2.5, layer III).
+  "1-3": [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  "2-3": [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+}
+const MP3_RATES: Record<number, number[]> = {
+  3: [44100, 48000, 32000], // MPEG-1
+  2: [22050, 24000, 16000], // MPEG-2
+  0: [11025, 12000, 8000], // MPEG-2.5
+}
+
+/** MP3 (layer III) duration by walking frame headers; skips an ID3v2 tag. */
+export function probeMp3(b: Buffer): ProbeResult {
+  let offset = 0
+  if (b.length > 10 && b.toString("ascii", 0, 3) === "ID3") {
+    const size =
+      ((b[6]! & 0x7f) << 21) |
+      ((b[7]! & 0x7f) << 14) |
+      ((b[8]! & 0x7f) << 7) |
+      (b[9]! & 0x7f)
+    offset = 10 + size
+  }
+  let seconds = 0
+  let frames = 0
+  while (offset + 4 <= b.length) {
+    const header = b.readUInt32BE(offset)
+    if ((header & 0xffe00000) >>> 0 !== 0xffe00000) {
+      offset++
+      continue
+    }
+    const version = (header >>> 19) & 0x3
+    const layer = (header >>> 17) & 0x3
+    const bitrateIndex = (header >>> 12) & 0xf
+    const rateIndex = (header >>> 10) & 0x3
+    const padding = (header >>> 9) & 0x1
+    const rates = MP3_RATES[version]
+    if (
+      layer !== 1 ||
+      version === 1 ||
+      !rates ||
+      rateIndex > 2 ||
+      bitrateIndex === 0 ||
+      bitrateIndex === 15
+    ) {
+      offset++
+      continue
+    }
+    const kbps = MP3_BITRATES[version === 3 ? "1-3" : "2-3"]![bitrateIndex - 1]!
+    const sampleRate = rates[rateIndex]!
+    const samples = version === 3 ? 1152 : 576
+    const length =
+      Math.floor(((samples / 8) * kbps * 1000) / sampleRate) + padding
+    if (length < 4) break
+    seconds += samples / sampleRate
+    frames++
+    offset += length
+  }
+  return frames ? { durationSec: Math.round(seconds * 100) / 100 } : {}
 }

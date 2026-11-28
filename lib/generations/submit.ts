@@ -1,5 +1,6 @@
 import "server-only"
 
+import { after } from "next/server"
 import { ObjectId } from "mongodb"
 import { z } from "zod"
 
@@ -20,6 +21,7 @@ import { planOf } from "@/lib/billing/plans"
 import {
   extraItems,
   factorFor,
+  priceKey,
   quoteRequest,
   usdForRequest,
 } from "@/lib/billing/price"
@@ -30,15 +32,20 @@ import {
   type GenerationDoc,
 } from "@/lib/db/collections"
 import { env } from "@/lib/env"
+import { provider } from "@/lib/providers"
 import {
   AmbiguousSubmitError,
-  higgsfield,
+  describePlatformError,
   PlatformError,
   PlatformNotConfiguredError,
-} from "@/lib/higgsfield/client"
-import { describePlatformError } from "@/lib/higgsfield/errors"
-import { webhookUrlFor } from "@/lib/higgsfield/webhook"
+} from "@/lib/providers/errors"
+import type { PlatformRequest } from "@/lib/providers/types"
+import { webhookUrlFor } from "@/lib/providers/webhook"
 import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
+
+import { shotSubmitInput } from "@/lib/stories/shot-submit"
+
+import { finalizeGeneration } from "./finalize"
 
 import { resolveOwnedMedia } from "./media"
 import { toGenerationView } from "./serialize"
@@ -61,6 +68,15 @@ export const submitSchema = z.object({
     .default([]),
   projectId: z.string().nullish(),
   presetId: z.string().max(80).optional(),
+  /** A finished draft of this model to finalize (drafts only). */
+  fromDraft: z.string().optional(),
+  /**
+   * Generate a story shot: the server assembles prompt, media and framing
+   * from the shot (lib/stories/plane.ts); the client's are ignored.
+   */
+  shotId: z.string().optional(),
+  /** One of the user's voices, for voice models. */
+  voiceId: z.string().optional(),
 })
 
 export type SubmitInput = z.input<typeof submitSchema>
@@ -78,22 +94,23 @@ const BLOCK_DRIFT = 1.25
 const FLAG_DRIFT = 1.01
 
 /**
- * Compare the documented estimate endpoint with the USD basis our price was
+ * Compare the provider's live estimate with the USD basis our price was
  * computed from. Small drift flags admin; large drift refuses the submit.
+ * Providers without an estimate endpoint skip the guard.
  */
 async function guardPrice(
   modelId: string,
-  path: string,
-  body: Record<string, unknown>,
+  request: PlatformRequest,
   ourUsd: number
 ): Promise<void> {
-  const value = env()
-  if (!value.HF_PRICE_GUARD || !value.HF_CREDENTIALS) return
+  const estimate = provider(request.provider).estimate
+  if (!env().HF_PRICE_GUARD || !estimate) return
+  const path = priceKey(request)
   let liveUsd: number
   try {
     liveUsd = (
       await Promise.race([
-        higgsfield().estimate(path, body),
+        estimate(request),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error("estimate timeout")), 1_500)
         ),
@@ -136,7 +153,20 @@ export async function submitGeneration(
   user: SessionUser,
   raw: unknown
 ): Promise<GenerationView> {
-  const input = submitSchema.parse(raw)
+  const parsed = submitSchema.parse(raw)
+  const shot = parsed.shotId
+    ? await shotSubmitInput(user.objectId, parsed.shotId)
+    : undefined
+  const input = shot
+    ? {
+        ...parsed,
+        modelId: shot.modelId,
+        prompt: shot.prompt,
+        media: shot.media,
+        settings: { ...parsed.settings, ...shot.settings },
+        projectId: shot.story.projectId?.toHexString() ?? null,
+      }
+    : parsed
   await enforceRateLimit(
     `submit:${user.id}`,
     LIMITS.submitPerUser.limit,
@@ -162,8 +192,14 @@ export async function submitGeneration(
     )
 
   const media = await resolveOwnedMedia(user.objectId, input.media)
+  const draft = input.fromDraft
+    ? await ownedDraft(user, model.id, input.fromDraft)
+    : undefined
+  const voice = input.voiceId
+    ? await ownedVoice(user.objectId, input.voiceId)
+    : undefined
   let plane: GenerationPlane
-  let request: { path: string; body: Record<string, unknown> }
+  let request: PlatformRequest
   try {
     plane = {
       model: model.id,
@@ -171,6 +207,8 @@ export async function submitGeneration(
       prompt: { text: input.prompt.trim() },
       media: groupMedia(media),
       settings: parseSettings(model, input.settings),
+      ...(draft ? { draft: draft.plane } : {}),
+      ...(voice ? { voice } : {}),
     }
     // Paths and bodies come from the catalog, never from the client.
     request = toPlatform(plane)
@@ -181,15 +219,17 @@ export async function submitGeneration(
     )
   }
 
-  const usdRule = pricing.usd[request.path]
-  if (!usdRule || !pricing.credits[request.path])
+  const key = priceKey(request)
+  const usdRule = pricing.usd[key]
+  const creditRule = pricing.credits[key]
+  if (!usdRule || !creditRule)
     throw new UserFacingError(
       "This option isn't available yet. Try another model or setting.",
       "UNPRICED"
     )
   const quote = quoteRequest(request, media, pricing.credits)
   const priceUsd = usdForRequest(usdRule, request, media, quote.units)
-  await guardPrice(model.id, request.path, request.body, priceUsd)
+  await guardPrice(model.id, request, priceUsd)
 
   let projectId: ObjectId | null = null
   if (input.projectId) {
@@ -205,7 +245,6 @@ export async function submitGeneration(
 
   const generationId = new ObjectId()
   const now = new Date()
-  const creditRule = pricing.credits[request.path]!
   const doc: GenerationDoc = {
     _id: generationId,
     userId: user.objectId,
@@ -214,9 +253,12 @@ export async function submitGeneration(
     surface: model.surface,
     modelId: model.id,
     modelLabel: model.label,
+    provider: request.provider,
     modelPath: request.path,
     requestBody: request.body,
-    prompt: plane.prompt.text,
+    ...(draft ? { parentGenerationId: draft.parentId } : {}),
+    ...(shot ? { shotId: shot.shot._id } : {}),
+    prompt: draft?.prompt ?? plane.prompt.text,
     settings: plane.settings,
     media: media.map(({ role, kind, displayUrl, name }) => ({
       role,
@@ -291,25 +333,102 @@ export async function submitGeneration(
   return toGenerationView(await sendToPlatform(doc))
 }
 
+/** A voice the user owns, as the provider knows it. */
+async function ownedVoice(userId: ObjectId, id: string) {
+  const { voices } = await collections()
+  const voice = ObjectId.isValid(id)
+    ? await voices.findOne({ _id: new ObjectId(id), userId })
+    : null
+  if (!voice) throw new NotFoundError("Voice not found.")
+  return { providerVoiceId: voice.providerVoiceId }
+}
+
+/** A finished draft of this model that the user owns, ready to finalize. */
+async function ownedDraft(user: SessionUser, modelId: string, id: string) {
+  const { generations } = await collections()
+  const parent = ObjectId.isValid(id)
+    ? await generations.findOne({
+        _id: new ObjectId(id),
+        userId: user.objectId,
+      })
+    : null
+  if (!parent) throw new NotFoundError("Draft not found.")
+  const draftId = parent.providerMeta?.draftId
+  if (parent.modelId !== modelId || parent.status !== "completed" || !draftId)
+    throw new UserFacingError(
+      "Only a finished draft of this model can be finalized.",
+      "NOT_A_DRAFT"
+    )
+  const seconds = Number(parent.settings.duration)
+  return {
+    parentId: parent._id,
+    prompt: parent.prompt,
+    plane: {
+      id: draftId,
+      seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 5,
+    },
+  }
+}
+
+/**
+ * A synchronous provider's work runs after the response (Next's `after`),
+ * then the generation is finalized. Outside a request (scripts) it runs
+ * detached. Errors are recorded by the provider and refunded by finalize.
+ */
+function runAfterResponse(id: ObjectId, run: () => Promise<void>) {
+  const work = async () => {
+    try {
+      await run()
+      await finalizeGeneration(id)
+    } catch (error) {
+      // The reconciler finishes or refunds anything left in flight.
+      console.error(
+        `[submit] deferred work failed for ${id.toHexString()}`,
+        error
+      )
+    }
+  }
+  try {
+    after(work)
+  } catch {
+    void work()
+  }
+}
+
 /** Submit a pending generation. Definite failures refund; ambiguous ones wait for the reconciler. */
 export async function sendToPlatform(
   doc: GenerationDoc
 ): Promise<GenerationDoc> {
   const { generations } = await collections()
   const id = doc._id
+  const providerId = doc.provider ?? "higgsfield"
+  const target = provider(providerId)
   try {
-    const queued = await higgsfield().submit(
-      doc.modelPath,
-      doc.requestBody,
-      webhookUrlFor(id.toHexString())
+    // Providers that name the request up front get it stored before the
+    // send, so a lost reply is resolved by asking them, never by a resend.
+    const known = target.requestIdFor?.(id.toHexString())
+    if (known && !doc.providerRequestId) {
+      await generations.updateOne(
+        { _id: id, status: "pending_submit" },
+        { $set: { providerRequestId: known, updatedAt: new Date() } }
+      )
+      doc = { ...doc, providerRequestId: known }
+    }
+    const queued = await target.submit(
+      { provider: providerId, path: doc.modelPath, body: doc.requestBody },
+      {
+        generationId: id.toHexString(),
+        webhookUrl: webhookUrlFor(providerId, id.toHexString()),
+      }
     )
+    if (queued.run) runAfterResponse(id, queued.run)
     const status = queued.status === "in_progress" ? "in_progress" : "queued"
     const updated = await generations.findOneAndUpdate(
       { _id: id, status: "pending_submit" },
       {
         $set: {
           status,
-          hfRequestId: queued.requestId,
+          providerRequestId: queued.requestId,
           submittedAt: new Date(),
           updatedAt: new Date(),
         },
@@ -327,7 +446,7 @@ export async function sendToPlatform(
     const described =
       caught instanceof PlatformNotConfiguredError
         ? { message: "Generation isn't configured on this server yet." }
-        : describePlatformError(caught)
+        : describePlatformError(providerId, caught)
     if ("operatorAlert" in described && described.operatorAlert)
       console.error(`[submit] OPERATOR ALERT: ${described.operatorAlert}`)
     if (caught instanceof PlatformError)

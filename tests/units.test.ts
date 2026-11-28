@@ -8,8 +8,8 @@ const { refundSplit, splitDebit, InsufficientCreditsError } =
   await import("@/lib/billing/ledger")
 const { probeMedia, probeImage } = await import("@/lib/storage/probe")
 const { verifyWebhookToken, webhookToken, webhookUrlFor } =
-  await import("@/lib/higgsfield/webhook")
-const { extractArtifacts } = await import("@/lib/higgsfield/client")
+  await import("@/lib/providers/webhook")
+const { extractArtifacts } = await import("@/lib/providers/higgsfield/client")
 const { parseUploadTicket, requireUploadContentType } =
   await import("@/generation/upload-contract")
 const { applyTemplate } = await import("@/lib/presets")
@@ -81,7 +81,7 @@ describe("webhook tokens", () => {
   })
 
   it("builds the hf_webhook URL with gid and token", () => {
-    const url = new URL(webhookUrlFor(gid)!)
+    const url = new URL(webhookUrlFor("higgsfield", gid)!)
     expect(url.pathname).toBe("/api/webhooks/higgsfield")
     expect(url.searchParams.get("gid")).toBe(gid)
     expect(

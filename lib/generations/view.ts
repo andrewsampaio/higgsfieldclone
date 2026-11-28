@@ -36,6 +36,12 @@ export interface GenerationView {
   isPublic: boolean
   projectId?: string
   presetId?: string
+  /** The story shot this is a take of. */
+  shotId?: string
+  /** The draft this finalizes. */
+  parentGenerationId?: string
+  /** True when it can be finalized at a higher resolution. */
+  isDraft?: boolean
   createdAt: number
   finishedAt?: number
 }

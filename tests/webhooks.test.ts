@@ -48,7 +48,7 @@ vi.mock("@/lib/billing/stripe", async (importOriginal) => {
 const { handleStripeEvent } = await import("@/lib/billing/stripe-events")
 const { submitGeneration } = await import("@/lib/generations/submit")
 const { generationStatuses } = await import("@/lib/generations/library")
-const { webhookToken } = await import("@/lib/higgsfield/webhook")
+const { webhookToken } = await import("@/lib/providers/webhook")
 const { collections } = await import("@/lib/db/collections")
 const { POST: higgsfieldWebhook } =
   await import("@/app/api/webhooks/higgsfield/route")
@@ -235,7 +235,7 @@ describe("Higgsfield webhook route", () => {
   it("rejects a bad token with 401 (not retried by the platform)", async () => {
     const { doc } = await submitted()
     const response = await call(doc._id.toHexString(), "0".repeat(64), {
-      request_id: doc.hfRequestId,
+      request_id: doc.providerRequestId,
       status: "completed",
     })
     expect(response.status).toBe(401)
@@ -245,9 +245,9 @@ describe("Higgsfield webhook route", () => {
     const { user, doc, view } = await submitted()
     const gid = doc._id.toHexString()
     // Payload claims success, but the platform says it failed.
-    fake.requests.get(doc.hfRequestId!)!.status = "failed"
+    fake.requests.get(doc.providerRequestId!)!.status = "failed"
     const response = await call(gid, webhookToken(gid, "webhook-secret"), {
-      request_id: doc.hfRequestId,
+      request_id: doc.providerRequestId,
       status: "completed",
       payload: { images: [{ url: "https://evil.example/fake.png" }] },
     })
@@ -264,8 +264,8 @@ describe("Higgsfield webhook route", () => {
   it("finalizes once when the same delivery arrives twice", async () => {
     const { user, doc, view } = await submitted()
     const gid = doc._id.toHexString()
-    fake.complete(doc.hfRequestId!, "image")
-    const body = { request_id: doc.hfRequestId, status: "completed" }
+    fake.complete(doc.providerRequestId!, "image")
+    const body = { request_id: doc.providerRequestId, status: "completed" }
     const token = webhookToken(gid, "webhook-secret")
     expect((await call(gid, token, body)).status).toBe(200)
     expect((await call(gid, token, body)).status).toBe(200)

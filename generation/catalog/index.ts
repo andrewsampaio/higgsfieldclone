@@ -19,7 +19,9 @@ export function getModel(id: string): ModelEntry {
 export function modelsFor(surface: Surface, tab?: GeneratorTab): ModelEntry[] {
   return MODELS.filter(
     (entry) =>
-      entry.surface === surface && (!tab || (entry.tab ?? "create") === tab)
+      entry.surface === surface &&
+      !entry.hidden &&
+      (!tab || (entry.tab ?? "create") === tab)
   )
 }
 
@@ -51,8 +53,10 @@ export type {
   MediaRole,
   ModelBadge,
   ModelEntry,
+  PlatformCall,
   PlatformPaths,
   PlatformRequest,
+  ProviderId,
   SettingField,
   Surface,
 } from "./types"

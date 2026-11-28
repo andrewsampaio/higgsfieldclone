@@ -4,14 +4,15 @@ import type { ObjectId } from "mongodb"
 
 import { NotFoundError, UserFacingError } from "@/lib/errors"
 import { collections } from "@/lib/db/collections"
-import { higgsfield, PlatformError } from "@/lib/higgsfield/client"
+import { provider } from "@/lib/providers"
+import { PlatformError } from "@/lib/providers/errors"
 
 import { finalizeGeneration } from "./finalize"
 
 /**
- * Cancel really cancels on the platform (POST /requests/{id}/cancel): 202 while
- * queued, 400 once processing started. The canceled status then flows through
- * finalizeGeneration, which refunds exactly once.
+ * Cancel really cancels on the provider (Higgsfield: POST /requests/{id}/cancel,
+ * 202 while queued, 400 once processing started). The canceled status then
+ * flows through finalizeGeneration, which refunds exactly once.
  */
 export async function cancelGeneration(
   userId: ObjectId,
@@ -32,8 +33,14 @@ export async function cancelGeneration(
         : "This generation already finished.",
       "NOT_CANCELABLE"
     )
+  const cancel = provider(gen.provider).cancel
+  if (!cancel || !gen.providerRequestId)
+    throw new UserFacingError(
+      "This generation can't be canceled.",
+      "NOT_CANCELABLE"
+    )
   try {
-    await higgsfield().cancel(gen.hfRequestId!)
+    await cancel(gen.providerRequestId)
   } catch (caught) {
     if (caught instanceof PlatformError && caught.status === 400) {
       await generations.updateOne(

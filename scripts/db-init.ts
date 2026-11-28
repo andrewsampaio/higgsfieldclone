@@ -7,9 +7,11 @@ import "./load-env"
 
 const { db, closeMongoForTests } = await import("../lib/db/mongo")
 const { ensureIndexes } = await import("../lib/db/indexes")
+const { migrate } = await import("../lib/db/migrations")
 const { seedPresets } = await import("../lib/presets")
 
 const database = await db()
+for (const line of await migrate(database)) console.log(`migrate: ${line}`)
 const indexes = await ensureIndexes(database)
 console.log(`indexes: ${indexes.length} ensured`)
 console.log(`presets: ${await seedPresets()} inserted`)

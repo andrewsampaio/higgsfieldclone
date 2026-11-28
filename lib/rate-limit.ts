@@ -56,5 +56,7 @@ export const LIMITS = {
   submitPerUser: { limit: 20, window: 60 },
   uploadPerUser: { limit: 60, window: 60 * 10 },
   statusPerUser: { limit: 120, window: 60 },
+  /** Exports stream whole videos: a few a minute is plenty. */
+  exportPerUser: { limit: 6, window: 60 },
   reportPerUser: { limit: 10, window: 60 * 60 },
 } as const

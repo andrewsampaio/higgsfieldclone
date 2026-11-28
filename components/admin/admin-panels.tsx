@@ -398,9 +398,9 @@ export function AdminGenerations({
                 {row.error ? (
                   <div className="mt-1 text-xs text-[#ff6b6b]">{row.error}</div>
                 ) : null}
-                {row.hfRequestId ? (
+                {row.providerRequestId ? (
                   <div className="font-mono text-[11px] text-muted-foreground">
-                    {row.hfRequestId}
+                    {row.provider} · {row.providerRequestId}
                   </div>
                 ) : null}
               </td>

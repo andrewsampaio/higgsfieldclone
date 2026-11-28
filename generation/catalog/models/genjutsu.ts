@@ -7,11 +7,11 @@
 // 30 s) and 1–8 image references (image_urls). The prompt is optional and the
 // output length follows the source video.
 import { compact, first, promptText, urls } from "../mappers"
-import type { GenerationPlane, ModelEntry, PlatformRequest } from "../types"
+import type { GenerationPlane, ModelEntry, PlatformCall } from "../types"
 
 const DOCS = "https://docs.higgsfield.ai/docs/models/genjutsu"
 
-function mapGenjutsu(plane: GenerationPlane, path: string): PlatformRequest {
+function mapGenjutsu(plane: GenerationPlane, path: string): PlatformCall {
   const video = first(plane, "source")
   const refs = urls(plane, "reference")
   if (!video) throw new Error("Add a source video of at least 4 seconds.")

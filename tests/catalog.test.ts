@@ -35,6 +35,8 @@ type PlaneOptions = {
   mode?: string
   /** Skip mode inference (simulates a client that sends no inputMode). */
   noMode?: boolean
+  /** A voice the server would resolve from the user's voices. */
+  voice?: string
 }
 
 function mediaItems(attach: Attach): MediaItem[] {
@@ -64,6 +66,7 @@ function plane(
     prompt: { text: options.prompt ?? PROMPT },
     media: groupMedia(items),
     settings: parseSettings(model, options.settings ?? {}),
+    ...(options.voice ? { voice: { providerVoiceId: options.voice } } : {}),
   }
 }
 
@@ -76,6 +79,7 @@ type Case = {
   mode?: string
   prompt?: string
   settings?: Record<string, unknown>
+  voice?: string
 }
 
 const text = (path: string): Case => ({ name: "text", path })
@@ -194,6 +198,56 @@ const CASES: Record<string, Case[]> = {
       name: "references",
       path: "bytedance/seedance-2.5/reference-to-video",
       media: { reference: 2, video: 1, audio: 1 },
+    },
+  ],
+  "voice-changer": [
+    {
+      name: "recording into a voice",
+      path: "voice-changer",
+      media: { audio: 1 },
+      prompt: "",
+      voice: "voice-1",
+    },
+  ],
+  "text-to-speech": [
+    {
+      name: "a line",
+      path: "text-to-speech",
+      prompt: "Nossa! Isso mudaria bastante minha rotina.",
+      voice: "voice-1",
+    },
+  ],
+  "voice-isolation": [
+    {
+      name: "recording",
+      path: "audio-isolation",
+      media: { audio: 1 },
+      prompt: "",
+    },
+  ],
+  "seedance-2.5-runware": [
+    text("seedance-2.5/generate"),
+    {
+      name: "start frame only",
+      path: "seedance-2.5/generate",
+      media: { start: 1 },
+    },
+    {
+      name: "first and last frame",
+      path: "seedance-2.5/generate",
+      media: { start: 1, end: 1 },
+    },
+    {
+      name: "frames with references and a voice",
+      path: "seedance-2.5/generate",
+      media: { start: 1, end: 1, reference: 2, audio: 1 },
+      settings: { aspectRatio: "9:16", resolution: "1080p" },
+    },
+    {
+      name: "draft",
+      path: "seedance-2.5/draft",
+      media: { reference: 1 },
+      settings: { draft: true, resolution: "1080p" },
     },
   ],
   "seedance-2": [
@@ -594,7 +648,12 @@ const CASES: Record<string, Case[]> = {
 
 function run(id: string, c: Case): PlatformRequest {
   return toPlatform(
-    plane(id, c.media, { prompt: c.prompt, settings: c.settings, mode: c.mode })
+    plane(id, c.media, {
+      prompt: c.prompt,
+      settings: c.settings,
+      mode: c.mode,
+      voice: c.voice,
+    })
   )
 }
 
@@ -739,6 +798,8 @@ const UNLABELLED = new Set([
   "seedance-2.5-extend.resolution",
 ])
 const DOCS_PREFIX = "https://docs.higgsfield.ai/docs/models/"
+const RUNWARE_DOCS_PREFIX = "https://runware.ai/docs/models/"
+const ELEVENLABS_DOCS_PREFIX = "https://elevenlabs.io/docs/"
 const CRAWLED = new URL("../_reference/docs/models/", import.meta.url)
 
 function visibleStrings(model: ModelEntry): string[] {
@@ -778,6 +839,15 @@ describe("catalog metadata", () => {
     describe(model.id, () => {
       it("cites docs pages", () => {
         expect(model.docs.length).toBeGreaterThan(0)
+        if (model.platform === "runware" || model.platform === "elevenlabs") {
+          const prefix =
+            model.platform === "runware"
+              ? RUNWARE_DOCS_PREFIX
+              : ELEVENLABS_DOCS_PREFIX
+          for (const url of model.docs)
+            expect(url.startsWith(prefix)).toBe(true)
+          return
+        }
         for (const url of model.docs) {
           expect(url.startsWith(DOCS_PREFIX)).toBe(true)
           // Every cited page was crawled into _reference/docs/models.

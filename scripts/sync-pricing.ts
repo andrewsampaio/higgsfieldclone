@@ -22,7 +22,7 @@ const { MODELS } = await import("../generation/catalog")
 const { PLACEHOLDER_PRICING, PRICING_TABLE } =
   await import("../lib/billing/pricing-table")
 const { EstimateDescriptionError, higgsfield } =
-  await import("../lib/higgsfield/client")
+  await import("../lib/providers/higgsfield/client")
 type PriceRule = import("../lib/billing/pricing-types").PriceRule
 type Model = (typeof MODELS)[number]
 type Plane = Parameters<NonNullable<Model["toPlatform"]>>[0]

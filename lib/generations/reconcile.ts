@@ -4,7 +4,7 @@ import { refundGeneration } from "@/lib/billing/ledger"
 import { grantMonthlyAllowances } from "@/lib/billing/subscriptions"
 import { collections, IN_FLIGHT, TERMINAL } from "@/lib/db/collections"
 import { env } from "@/lib/env"
-import { higgsfield } from "@/lib/higgsfield/client"
+import { provider } from "@/lib/providers"
 
 import { finalizeGeneration, recopyPlatformOutputs } from "./finalize"
 
@@ -63,7 +63,7 @@ export async function reconcile(
   const unconfirmed = await generations
     .find({
       status: "pending_submit",
-      hfRequestId: { $exists: false },
+      providerRequestId: { $exists: false },
       createdAt: { $lt: new Date(now.getTime() - pendingMs) },
     })
     .limit(BATCH)
@@ -74,8 +74,46 @@ export async function reconcile(
         {
           _id: gen._id,
           status: "pending_submit",
-          hfRequestId: { $exists: false },
+          providerRequestId: { $exists: false },
         },
+        {
+          $set: {
+            status: "failed",
+            errorKind: "submit",
+            error:
+              "We couldn't confirm this generation started. Credits refunded.",
+            finishedAt: now,
+            updatedAt: now,
+          },
+        }
+      )
+      if (result.modifiedCount) {
+        await refundGeneration(gen._id, "generation_refund")
+        summary.unconfirmed++
+      }
+    })
+
+  // 1b. Submits whose id we stored before sending: ask the provider whether
+  // the request arrived. Unknown → fail and refund; known → finalize.
+  const unconfirmedWithId = await generations
+    .find({
+      status: "pending_submit",
+      providerRequestId: { $exists: true },
+      createdAt: { $lt: new Date(now.getTime() - pendingMs) },
+    })
+    .limit(BATCH)
+    .toArray()
+  for (const gen of unconfirmedWithId)
+    await guard(async () => {
+      const status = await provider(gen.provider).status(gen.providerRequestId!)
+      if (status.status !== "not_found") {
+        const outcome = await finalizeGeneration(gen._id)
+        if (outcome === "completed" || outcome === "refunded")
+          summary.finalized++
+        return
+      }
+      const result = await generations.updateOne(
+        { _id: gen._id, status: "pending_submit" },
         {
           $set: {
             status: "failed",
@@ -105,10 +143,10 @@ export async function reconcile(
     await guard(async () => {
       // One last look: it may have finished without a webhook.
       if ((await finalizeGeneration(gen._id)) !== "in_flight") return
-      if (gen.status === "queued" && gen.hfRequestId)
-        await higgsfield()
-          .cancel(gen.hfRequestId)
-          .catch(() => undefined)
+      // Providers that can't cancel may still charge for a run we refund.
+      const cancel = provider(gen.provider).cancel
+      if (gen.status === "queued" && gen.providerRequestId && cancel)
+        await cancel(gen.providerRequestId).catch(() => undefined)
       const result = await generations.updateOne(
         { _id: gen._id, status: { $in: ["queued", "in_progress"] } },
         {
@@ -132,7 +170,7 @@ export async function reconcile(
   const stale = await generations
     .find({
       status: { $in: [...IN_FLIGHT] },
-      hfRequestId: { $exists: true },
+      providerRequestId: { $exists: true },
       updatedAt: { $lt: new Date(now.getTime() - staleMs) },
     })
     .sort({ updatedAt: 1 })

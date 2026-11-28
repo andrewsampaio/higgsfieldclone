@@ -43,6 +43,10 @@ Once, after the database is up:
 pnpm db:init --admin=you@example.com   # indexes + Effects presets (+ admin role)
 ```
 
+Or run the whole stack from Visual Studio or `dotnet run --project aspire/Vireo.AppHost`:
+the Aspire AppHost starts MongoDB (replica set, in Docker), `db:init`, the mock
+and the app on http://localhost:3100.
+
 For offline development set in `.env.local`:
 `MONGODB_URI=mongodb://127.0.0.1:27027/?replicaSet=vireo`,
 `HF_API_BASE_URL=http://localhost:4010`, `HF_CREDENTIALS=mock:mock`,
@@ -57,7 +61,7 @@ reconciler runs in-process every 5 s because there is no cron or webhook tunnel.
 | MongoDB Atlas | `MONGODB_URI`, `MONGODB_DB` | Any replica set (Atlas M0 works). Run `pnpm db:init` against it. |
 | Resend | `AUTH_RESEND_KEY`, `EMAIL_FROM` | Verify the sending domain first. |
 | Higgsfield | `HF_API_BASE_URL=https://api.higgsfield.ai`, `HF_CREDENTIALS=key_id:key_secret` | Keys from [console.higgsfield.ai](https://console.higgsfield.ai). Then run `pnpm pricing:sync`. |
-| Webhooks | `HF_WEBHOOK_SECRET`, `HF_WEBHOOK_BASE_URL` | Public HTTPS origin. Locally: `cloudflared tunnel --url http://localhost:3000` and put the URL here. |
+| Webhooks | `WEBHOOK_SECRET`, `WEBHOOK_BASE_URL` (the `HF_` names still work) | Public HTTPS origin. Locally: `cloudflared tunnel --url http://localhost:3000` and put the URL here. |
 | Stripe | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` | Create 6 recurring prices (3 plans × month/year) and 3 one-time top-up prices. |
 | R2 | `R2_*` | Public bucket or custom domain for `R2_PUBLIC_BASE_URL`; CORS: allow GET from your origin. |
 
@@ -128,7 +132,7 @@ Stripe ─▶ /api/webhooks/stripe ─▶ ledger grants (idempotent on Stripe id
 ```
 
 Key files: `lib/generations/{submit,finalize,reconcile,cancel}.ts`,
-`lib/billing/{price,ledger,stripe-events}.ts`, `lib/higgsfield/client.ts`,
+`lib/billing/{price,ledger,stripe-events}.ts`, `lib/providers/**`,
 `generation/catalog/**`, `components/generator/**`, `auth.ts`.
 
 ## Deployment (Vercel)

@@ -34,6 +34,11 @@ export function toGenerationView(doc: GenerationDoc): GenerationView {
     isPublic: doc.isPublic,
     ...(doc.projectId ? { projectId: doc.projectId.toHexString() } : {}),
     ...(doc.presetId ? { presetId: doc.presetId } : {}),
+    ...(doc.shotId ? { shotId: doc.shotId.toHexString() } : {}),
+    ...(doc.parentGenerationId
+      ? { parentGenerationId: doc.parentGenerationId.toHexString() }
+      : {}),
+    ...(doc.providerMeta?.draftId ? { isDraft: true } : {}),
     createdAt: doc.createdAt.getTime(),
     ...(doc.finishedAt ? { finishedAt: doc.finishedAt.getTime() } : {}),
   }

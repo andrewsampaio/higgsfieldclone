@@ -1,10 +1,19 @@
 import "server-only"
 
-import { mkdir, rm, writeFile } from "node:fs/promises"
+import { createReadStream } from "node:fs"
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { Readable } from "node:stream"
 import { dirname, join, normalize, sep } from "node:path"
 
-import { DeleteObjectsCommand, S3Client } from "@aws-sdk/client-s3"
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3"
 import { Upload } from "@aws-sdk/lib-storage"
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 
 import { env, r2Configured } from "@/lib/env"
 
@@ -124,6 +133,79 @@ export async function putObject(
     : Buffer.from(await new Response(body).arrayBuffer())
   await writeFile(path, bytes)
   return { bytes: bytes.length }
+}
+
+/** A signed URL the browser PUTs one file to (R2 only). */
+export async function presignedPut(
+  key: string,
+  contentType: string,
+  expiresInSeconds: number
+): Promise<string> {
+  return getSignedUrl(
+    r2(),
+    new PutObjectCommand({
+      Bucket: env().R2_BUCKET!,
+      Key: key,
+      ContentType: contentType,
+      CacheControl: "public, max-age=31536000, immutable",
+    }),
+    { expiresIn: expiresInSeconds }
+  )
+}
+
+/** The storage key behind one of our public URLs, or undefined for any other URL. */
+export function ownKeyFor(url: string): string | undefined {
+  const base = publicUrlFor("")
+  if (!url.startsWith(base)) return undefined
+  const key = decodeURIComponent(url.slice(base.length))
+  return /^[A-Za-z0-9/_.-]+$/.test(key) && !key.includes("..") ? key : undefined
+}
+
+/** True when a stored object exists. */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    if (storageDriver() === "r2")
+      await r2().send(
+        new HeadObjectCommand({ Bucket: env().R2_BUCKET!, Key: key })
+      )
+    else await stat(localPathFor(key))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Read a stored object, failing past `maxBytes`. */
+export async function readObject(
+  key: string,
+  maxBytes: number
+): Promise<Buffer> {
+  if (storageDriver() === "r2") {
+    const result = await r2().send(
+      new GetObjectCommand({ Bucket: env().R2_BUCKET!, Key: key })
+    )
+    if (!result.Body) throw new Error("Empty object")
+    return readCapped(result.Body.transformToWebStream(), maxBytes)
+  }
+  const bytes = await readFile(localPathFor(key))
+  if (bytes.length > maxBytes) throw new MediaTooLargeError()
+  return bytes
+}
+
+/** Stream a stored object without holding it in memory. */
+export async function openObject(
+  key: string
+): Promise<ReadableStream<Uint8Array>> {
+  if (storageDriver() === "r2") {
+    const result = await r2().send(
+      new GetObjectCommand({ Bucket: env().R2_BUCKET!, Key: key })
+    )
+    if (!result.Body) throw new Error("Empty object")
+    return result.Body.transformToWebStream()
+  }
+  return Readable.toWeb(
+    createReadStream(localPathFor(key))
+  ) as ReadableStream<Uint8Array>
 }
 
 export async function deleteObjects(keys: string[]): Promise<void> {

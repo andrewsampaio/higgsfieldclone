@@ -21,7 +21,7 @@ import {
   requirePrompt,
 } from "../mappers"
 import { KLING_ASPECT } from "../tokens"
-import type { GenerationPlane, ModelEntry, PlatformRequest } from "../types"
+import type { GenerationPlane, ModelEntry, PlatformCall } from "../types"
 
 const DOCS = "https://docs.higgsfield.ai/docs/models/kling-3"
 
@@ -77,7 +77,7 @@ const tierSettings = {
   },
 } as const satisfies ModelEntry["settings"]
 
-function mapTier(plane: GenerationPlane, tier: string): PlatformRequest {
+function mapTier(plane: GenerationPlane, tier: string): PlatformCall {
   assertFramesOrReferences(plane)
   const start = first(plane, "start")
   const shared = {

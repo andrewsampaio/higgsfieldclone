@@ -2,7 +2,7 @@ import type {
   GenerationPlane,
   MediaRole,
   PlatformPaths,
-  PlatformRequest,
+  PlatformCall,
   SettingField,
 } from "./types"
 
@@ -136,7 +136,7 @@ export function autoEnum(
 export function mapByPaths(
   plane: GenerationPlane,
   spec: PlatformPaths
-): PlatformRequest {
+): PlatformCall {
   const start = urls(plane, "start")[0]
   const end = urls(plane, "end")[0]
   const refs = urls(plane, "reference")
@@ -211,7 +211,7 @@ function seedanceBody(plane: GenerationPlane, withDuration: boolean) {
 export function mapSeedance(
   plane: GenerationPlane,
   prefix: string
-): PlatformRequest {
+): PlatformCall {
   const start = first(plane, "start")
   const end = first(plane, "end")
   const refs = urls(plane, "reference")
@@ -249,7 +249,7 @@ export function mapSeedanceSource(
   plane: GenerationPlane,
   path: string,
   withDuration: boolean
-): PlatformRequest {
+): PlatformCall {
   const video = first(plane, "source")
   const extraVideos = urls(plane, "video")
   const refs = urls(plane, "reference")
@@ -292,7 +292,7 @@ export const KLING_MOTION_SETTINGS = {
 export function mapKlingMotion(
   plane: GenerationPlane,
   path: string
-): PlatformRequest {
+): PlatformCall {
   const image = first(plane, "start")
   const video = first(plane, "source")
   if (!image) throw new Error("Add a character image to transfer motion onto.")

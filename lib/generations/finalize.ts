@@ -10,12 +10,13 @@ import {
   type GenerationDoc,
   type GenerationOutput,
 } from "@/lib/db/collections"
-import { higgsfield } from "@/lib/higgsfield/client"
-import { describeTerminal } from "@/lib/higgsfield/errors"
+import { provider } from "@/lib/providers"
+import { describeTerminal } from "@/lib/providers/errors"
 import {
   PLATFORM_TERMINAL,
   type PlatformArtifact,
-} from "@/lib/higgsfield/types"
+  type ProviderId,
+} from "@/lib/providers/types"
 import { copyFromUrl } from "@/lib/storage"
 
 /**
@@ -42,25 +43,33 @@ export type FinalizeOutcome =
   | "refunded"
   | "copy_retry"
 
-type Deps = { status: typeof higgsfieldStatus; copy: typeof copyFromUrl }
+type Deps = { status: typeof providerStatus; copy: typeof copyFromUrl }
 
-async function higgsfieldStatus(requestId: string) {
-  return higgsfield().status(requestId)
+async function providerStatus(id: ProviderId | undefined, requestId: string) {
+  return provider(id).status(requestId)
 }
 
 export async function finalizeGeneration(
   generationId: ObjectId,
-  deps: Deps = { status: higgsfieldStatus, copy: copyFromUrl }
+  deps: Deps = { status: providerStatus, copy: copyFromUrl }
 ): Promise<FinalizeOutcome> {
   const { generations } = await collections()
   const gen = await generations.findOne({ _id: generationId })
   if (!gen) return "missing"
   if (!IN_FLIGHT.includes(gen.status)) return "already_terminal"
-  if (!gen.hfRequestId) return "not_submitted"
+  if (!gen.providerRequestId) return "not_submitted"
 
-  const status = await deps.status(gen.hfRequestId)
+  const status = await deps.status(gen.provider, gen.providerRequestId)
+  // An id stored before the send that the provider never received: the
+  // reconciler fails and refunds it once the submit window has passed.
+  if (status.status === "not_found") return "in_flight"
   if (!PLATFORM_TERMINAL.has(status.status)) {
-    const next = status.status === "in_progress" ? "in_progress" : gen.status
+    const next =
+      status.status === "in_progress"
+        ? "in_progress"
+        : gen.status === "pending_submit"
+          ? "queued"
+          : gen.status
     await generations.updateOne(
       { _id: gen._id, status: { $in: [...IN_FLIGHT] } },
       { $set: { status: next, updatedAt: new Date() } }
@@ -103,6 +112,7 @@ export async function finalizeGeneration(
         $set: {
           status: "completed",
           outputs,
+          ...(status.meta ? { providerMeta: status.meta } : {}),
           finishedAt: new Date(),
           updatedAt: new Date(),
           ...(first?.width && first.height

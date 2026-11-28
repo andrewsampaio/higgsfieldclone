@@ -11,18 +11,28 @@ scaffolded from `higgsfield-ai/app-templates` (studio). Read `README.md`,
   (account, billing, admin) · `app/api` route handlers · `app/actions` server actions.
 - `generation/catalog/models/*.ts` — one file per model family; the barrel is
   generated (`pnpm models`). Never hand-edit `models.generated.ts`.
-- `lib/higgsfield` (server-only platform client), `lib/generations` (submit,
+- `lib/providers` (server-only: the `GenerationProvider` interface, shared
+  errors and webhook tokens; `lib/providers/higgsfield` holds the Higgsfield
+  client and adapter), `lib/generations` (submit,
   finalize, reconcile, cancel, library), `lib/billing` (price, ledger, Stripe),
   `lib/db`, `lib/storage` (R2 / local), `lib/uploads.ts`, `auth.ts`.
 - `components/generator` (panel, dock, canvas, picker), `components/studio`
   (template primitives: prompt box, gallery, lightbox, asset library),
   `components/site`, `components/billing`, `components/library`, `components/admin`.
+- Story Studio (`docs/spec-story-studio.md`): `lib/stories` (stories, shots,
+  cast, shot plane, captions, sequence and export), `lib/voice` (voices, line
+  audio), `lib/export/zip.ts`, `components/stories`, `components/voice`.
+  Providers: `lib/providers/runware` (video) and `lib/providers/elevenlabs`
+  (voice), each with a mock in `scripts/` that the Aspire AppHost starts.
 
 ## Invariants — preserve these
 
 - **Server only:** the platform key, Stripe/Resend/R2 secrets and model paths.
-  `lib/higgsfield/**` imports `server-only`. Request paths and bodies come from
+  `lib/providers/**` imports `server-only`. Request paths and bodies come from
   the catalog (`toPlatform`), never from the client.
+- **Providers only through the interface:** outside `lib/providers`, code calls
+  `provider(id)` and never a provider's client. Generations store `provider` and
+  `providerRequestId`; a missing `provider` means Higgsfield.
 - **Every server action / route handler** calls `auth()` (via `requireUser`)
   and scopes queries by `userId`; other users' ids are 404, not 403.
 - **Credits change only through `lib/billing/ledger.ts`**, inside transactions,

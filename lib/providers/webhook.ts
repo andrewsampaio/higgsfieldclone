@@ -2,10 +2,12 @@ import "server-only"
 
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-import { env } from "@/lib/env"
+import { webhookConfig } from "@/lib/env"
+
+import type { ProviderId } from "./types"
 
 /**
- * The docs describe no webhook signature, so each webhook URL carries the
+ * Not every provider signs its webhooks, so each webhook URL carries the
  * generation id and an HMAC of it; the handler recomputes and compares in
  * constant time, then re-fetches the status instead of trusting the payload.
  */
@@ -25,11 +27,14 @@ export function verifyWebhookToken(
   return expected.length === given.length && timingSafeEqual(expected, given)
 }
 
-/** Full hf_webhook URL for a generation, or undefined when webhooks are off. */
-export function webhookUrlFor(generationId: string): string | undefined {
-  const { HF_WEBHOOK_BASE_URL: base, HF_WEBHOOK_SECRET: secret } = env()
-  if (!base || !secret) return undefined
-  const url = new URL("/api/webhooks/higgsfield", base)
+/** Full webhook URL for a generation, or undefined when webhooks are off. */
+export function webhookUrlFor(
+  provider: ProviderId,
+  generationId: string
+): string | undefined {
+  const { baseUrl, secret } = webhookConfig()
+  if (!baseUrl || !secret) return undefined
+  const url = new URL(`/api/webhooks/${provider}`, baseUrl)
   url.searchParams.set("gid", generationId)
   url.searchParams.set("t", webhookToken(generationId, secret))
   return url.toString()

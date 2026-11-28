@@ -57,8 +57,14 @@ export async function clearDatabase(): Promise<void> {
     "credit_ledger",
     "uploads",
     "projects",
+    "characters",
+    "sets",
+    "stories",
+    "shots",
+    "voices",
+    "voice_consents",
     "rate_limits",
-    "hf_webhook_events",
+    "provider_webhook_events",
     "stripe_events",
     "model_pricing",
     "reports",
@@ -211,7 +217,7 @@ export class FakeHiggsfield {
 export async function installFakeHiggsfield(): Promise<FakeHiggsfield> {
   const fake = new FakeHiggsfield()
   const { createHiggsfieldClient, setHiggsfieldClientForTests } =
-    await import("@/lib/higgsfield/client")
+    await import("@/lib/providers/higgsfield/client")
   setHiggsfieldClientForTests(
     createHiggsfieldClient({
       credentials: "key:secret",

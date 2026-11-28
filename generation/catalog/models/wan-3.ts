@@ -18,7 +18,7 @@ import {
   requirePrompt,
   urls,
 } from "../mappers"
-import type { GenerationPlane, ModelEntry, PlatformRequest } from "../types"
+import type { GenerationPlane, ModelEntry, PlatformCall } from "../types"
 
 const DOCS = "https://docs.higgsfield.ai/docs/models"
 
@@ -63,7 +63,7 @@ function mapWan3(
   plane: GenerationPlane,
   prefix: string,
   label: string
-): PlatformRequest {
+): PlatformCall {
   assertFramesOrReferences(plane)
   const start = first(plane, "start")
   const refs = urls(plane, "reference")
