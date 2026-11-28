@@ -19,6 +19,11 @@ scaffolded from `higgsfield-ai/app-templates` (studio). Read `README.md`,
 - `components/generator` (panel, dock, canvas, picker), `components/studio`
   (template primitives: prompt box, gallery, lightbox, asset library),
   `components/site`, `components/billing`, `components/library`, `components/admin`.
+- Story Studio (`docs/spec-story-studio.md`): `lib/stories` (stories, shots,
+  cast, shot plane, captions, sequence and export), `lib/voice` (voices, line
+  audio), `lib/export/zip.ts`, `components/stories`, `components/voice`.
+  Providers: `lib/providers/runware` (video) and `lib/providers/elevenlabs`
+  (voice), each with a mock in `scripts/` that the Aspire AppHost starts.
 
 ## Invariants — preserve these
 

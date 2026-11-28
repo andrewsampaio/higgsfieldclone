@@ -244,3 +244,110 @@ describe("shot generations", () => {
     expect(cleared.startFrame).toBeUndefined()
   })
 })
+
+const { crc32 } = await import("node:zlib")
+const { storyExport, storySequence } = await import("@/lib/stories/sequence")
+const { zipStream } = await import("@/lib/export/zip")
+
+/** Read a stored zip: each file's name and bytes, checking every CRC. */
+function unzip(zip: Buffer): Map<string, Buffer> {
+  const end = zip.length - 22
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50)
+  const count = zip.readUInt16LE(end + 10)
+  let at = zip.readUInt32LE(end + 16)
+  const files = new Map<string, Buffer>()
+  for (let i = 0; i < count; i++) {
+    expect(zip.readUInt32LE(at)).toBe(0x02014b50)
+    const crc = zip.readUInt32LE(at + 16)
+    const size = zip.readUInt32LE(at + 20)
+    const nameLength = zip.readUInt16LE(at + 28)
+    const local = zip.readUInt32LE(at + 42)
+    const name = zip.toString("utf8", at + 46, at + 46 + nameLength)
+    expect(zip.readUInt32LE(local)).toBe(0x04034b50)
+    const start = local + 30 + zip.readUInt16LE(local + 26)
+    const data = zip.subarray(start, start + size)
+    expect(crc32(data)).toBe(crc)
+    files.set(name, data)
+    at += 46 + nameLength
+  }
+  return files
+}
+
+const collect = async (stream: ReadableStream<Uint8Array>) =>
+  Buffer.from(await new Response(stream).arrayBuffer())
+
+describe("zipStream", () => {
+  it("stores files and notes the ones it couldn't read", async () => {
+    const files = unzip(
+      await collect(
+        zipStream([
+          { name: "a.txt", open: async () => new TextEncoder().encode("olá") },
+          { name: "gone.mp4", open: async () => null },
+          {
+            name: "dir/b.bin",
+            open: async () => new Blob([new Uint8Array(70_000)]).stream(),
+          },
+        ])
+      )
+    )
+    expect([...files.keys()]).toEqual(["a.txt", "dir/b.bin", "MISSING.txt"])
+    expect(files.get("a.txt")!.toString("utf8")).toBe("olá")
+    expect(files.get("dir/b.bin")!.length).toBe(70_000)
+    expect(files.get("MISSING.txt")!.toString()).toContain("gone.mp4")
+  })
+})
+
+describe("the story as it plays", () => {
+  it("previews and exports the approved takes with captions and a manifest", async () => {
+    const user = await createUser({ topup: 5000 })
+    const { first, story } = await office(user)
+    const take = await submitGeneration(user, shotSubmit(first.id))
+    fake.succeed(uuidV5(take.id), { outputs: { draftId: "d-1" } })
+    await finalizeGeneration(new ObjectId(take.id))
+    await stories.approveTake(
+      user.objectId,
+      first.id,
+      take.id,
+      await upload(user, "last.png")
+    )
+
+    // Only the approved shot plays once any shot has a take.
+    const sequence = await storySequence(user.objectId, story.id)
+    expect(sequence.shots).toHaveLength(1)
+    expect(sequence.shots[0]).toMatchObject({
+      shotId: first.id,
+      takeKind: "draft",
+      videoUrl: expect.any(String),
+    })
+
+    const { name, stream } = await storyExport(user.objectId, story.id)
+    expect(name).toBe("agenda-cheia.zip")
+    const files = unzip(await collect(stream))
+    expect([...files.keys()].sort()).toEqual([
+      "01-shot.mp4",
+      "captions/01.srt",
+      "captions/agenda-cheia.srt",
+      "story.json",
+    ])
+    expect(files.get("01-shot.mp4")!.length).toBeGreaterThan(0)
+    expect(files.get("captions/01.srt")!.toString()).toContain(
+      "Nossa! Isso mudaria minha rotina."
+    )
+    const manifest = JSON.parse(files.get("story.json")!.toString())
+    expect(manifest.shots[0]).toMatchObject({
+      number: 1,
+      video: "01-shot.mp4",
+      take: "draft",
+      lines: [{ speaker: "Ana", text: "Nossa! Isso mudaria minha rotina." }],
+    })
+  })
+
+  it("won't export another user's story", async () => {
+    const owner = await createUser()
+    const other = await createUser()
+    const { story } = await office(owner)
+    await expect(storyExport(other.objectId, story.id)).rejects.toBeInstanceOf(
+      NotFoundError
+    )
+  })
+})

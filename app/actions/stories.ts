@@ -13,6 +13,7 @@ import {
   updateCharacter,
   updateSet,
 } from "@/lib/stories/cast"
+import { storySequence, type SequenceView } from "@/lib/stories/sequence"
 import { quoteShot, shotTakes } from "@/lib/stories/shot-submit"
 import {
   addShot,
@@ -48,6 +49,13 @@ export async function getStoryAction(
   id: string
 ): Promise<ActionResult<StoryDetailView>> {
   return runAction(async () => getStory(await userId(), id))
+}
+
+/** The story as it plays: approved takes in order, for the preview. */
+export async function storySequenceAction(
+  id: string
+): Promise<ActionResult<SequenceView>> {
+  return runAction(async () => storySequence(await userId(), id))
 }
 
 export async function createStoryAction(

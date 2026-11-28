@@ -1,6 +1,8 @@
 import "server-only"
 
+import { createReadStream } from "node:fs"
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { Readable } from "node:stream"
 import { dirname, join, normalize, sep } from "node:path"
 
 import {
@@ -188,6 +190,22 @@ export async function readObject(
   const bytes = await readFile(localPathFor(key))
   if (bytes.length > maxBytes) throw new MediaTooLargeError()
   return bytes
+}
+
+/** Stream a stored object without holding it in memory. */
+export async function openObject(
+  key: string
+): Promise<ReadableStream<Uint8Array>> {
+  if (storageDriver() === "r2") {
+    const result = await r2().send(
+      new GetObjectCommand({ Bucket: env().R2_BUCKET!, Key: key })
+    )
+    if (!result.Body) throw new Error("Empty object")
+    return result.Body.transformToWebStream()
+  }
+  return Readable.toWeb(
+    createReadStream(localPathFor(key))
+  ) as ReadableStream<Uint8Array>
 }
 
 export async function deleteObjects(keys: string[]): Promise<void> {

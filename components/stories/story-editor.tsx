@@ -11,6 +11,7 @@ import {
   reorderShotsAction,
   updateStoryAction,
 } from "@/app/actions/stories"
+import { SequencePreview } from "@/components/stories/sequence-preview"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type {
@@ -145,12 +146,20 @@ export function StoryEditor({
         <span className="ml-auto font-mono text-xs text-muted-foreground">
           {shots.length} shots · {totalSeconds} s
         </span>
+        <SequencePreview storyId={story.id} />
         <a
           href={`/api/stories/${story.id}/captions`}
           download
           className={buttonVariants({ size: "sm", variant: "ghost" })}
         >
           Captions (.srt)
+        </a>
+        <a
+          href={`/api/stories/${story.id}/export`}
+          download
+          className={buttonVariants({ size: "sm", variant: "secondary" })}
+        >
+          Export (.zip)
         </a>
       </header>
 

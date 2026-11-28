@@ -693,6 +693,20 @@ Com os tempos por palavra da transcrição, gerar arquivo `.srt` por plano e por
 - **Exportação simples**: baixar um `.zip` com os planos numerados, os áudios e as legendas.
 - **Arquivo único**: juntar planos, trocar trilha e queimar legendas exige FFmpeg, que não roda nas funções da Vercel. Decisão em aberto (seção 12); não bloquear os pacotes anteriores por isso.
 
+### 10.1 Como ficou (as-built)
+
+- **O que toca**: `lib/stories/sequence.ts` monta a história como ela toca: os planos com take aprovado (final antes do rascunho), ou todos enquanto nenhum tem take. A duração de cada um é a do vídeo do take quando conhecida.
+- **Pré-visualização** (`components/stories/sequence-preview.tsx`, botão "Preview" no cabeçalho): toca os takes em sequência no navegador, com legendas sobrepostas (`shotCues`), botões de anterior, tocar/pausar e próximo. Plano sem take aparece como cartela com a ação, pelo tempo planejado. Nada é renderizado em arquivo.
+- **Exportação** (`GET /api/stories/:id/export`, botão "Export (.zip)"): `.zip` em fluxo, sem compressão (o vídeo já é comprimido), escrito por `lib/export/zip.ts` sem dependência nova (CRC de `node:zlib`, nomes em UTF-8, sem zip64). Conteúdo:
+  - `NN-shot.mp4`: o take aprovado de cada plano;
+  - `audio/NN-L-<personagem>-voice.mp3` (áudio convertido atual) e `-reading.<ext>` (gravação);
+  - `captions/NN.srt` por plano e `captions/<história>.srt` da sequência;
+  - `story.json`: título, formato e, por plano, ação, câmera, duração, transição, arquivos e falas;
+  - `MISSING.txt`, quando algum arquivo não pôde ser lido.
+  Os arquivos saem do nosso armazenamento por `openObject` (fluxo, sem carregar tudo na memória). Só o vídeo de um take ainda no CDN do provedor é buscado por URL. Limite de 6 exportações por minuto por usuário.
+- **Arquivo único** (D1) continua em aberto; os caminhos B e C da seção 9.4 dependem dele.
+- **Testes**: em `tests/shots.test.ts`, o zip (CRC conferido, arquivo faltante anotado), a sequência só com planos aprovados, a exportação com manifesto e legendas, e a recusa para outro usuário. O zip também foi aberto com o `zipfile` do Python. A interface foi verificada no navegador: cartela, fim da sequência e downloads de `.srt` e `.zip`.
+
 ## 11. Regras que não podem ser quebradas
 
 Do `AGENTS.md`, valem para tudo acima:
