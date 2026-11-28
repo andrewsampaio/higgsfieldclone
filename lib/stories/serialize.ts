@@ -71,6 +71,11 @@ export function toShotView(doc: ShotDoc): ShotView {
               ...(line.audio.conversionId
                 ? { conversionId: line.audio.conversionId.toHexString() }
                 : {}),
+              ...(line.audio.words?.length ? { words: line.audio.words } : {}),
+              ...(line.audio.transcriptMatch !== undefined
+                ? { transcriptMatch: line.audio.transcriptMatch }
+                : {}),
+              ...(line.audio.stale ? { stale: true } : {}),
             },
           }
         : {}),

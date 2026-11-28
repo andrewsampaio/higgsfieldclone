@@ -13,7 +13,7 @@ import {
 } from "@/app/actions/stories"
 import { announceBalanceChange } from "@/components/providers/app-providers"
 import { AssetLibraryModal } from "@/components/studio/asset-library"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { isInFlight, type GenerationView } from "@/lib/generations/view"
 import type {
@@ -123,9 +123,13 @@ export function ShotPanel({
   // Spoken length plus half a second at each end decides the shot length.
   const spokenSeconds = shot.lines.reduce(
     (sum, line) =>
-      sum + (line.audio?.convertedSec ?? line.audio?.recordingSec ?? 0),
+      sum +
+      ((line.audio?.stale ? undefined : line.audio?.convertedSec) ??
+        line.audio?.recordingSec ??
+        0),
     0
   )
+  const voiceChanged = shot.lines.some((line) => line.audio?.stale)
 
   // Prices and the assembled prompt, refreshed whenever the saved shot changes.
   useEffect(() => {
@@ -223,8 +227,9 @@ export function ShotPanel({
     <div className="flex flex-col gap-4">
       {shot.stale ? (
         <p className="rounded-xl bg-[#f3c977]/10 p-3 text-xs text-[#f3c977]">
-          The shot before this one changed. Generate this shot again so it
-          continues from the new last frame.
+          {voiceChanged
+            ? "A speaker's voice changed. Apply the new voice to the marked lines, then generate this shot again."
+            : "The shot before this one changed. Generate this shot again so it continues from the new last frame."}
         </p>
       ) : null}
 
@@ -427,6 +432,18 @@ export function ShotPanel({
           >
             Fit to the lines ({Math.ceil(spokenSeconds + 1)} s)
           </Button>
+        ) : null}
+        {shot.lines.length ? (
+          <a
+            href={`/api/stories/${story.id}/captions?shot=${shot.id}`}
+            download
+            className={cn(
+              buttonVariants({ size: "sm", variant: "ghost" }),
+              "self-start"
+            )}
+          >
+            This shot&apos;s captions (.srt)
+          </a>
         ) : null}
         <Button
           size="sm"

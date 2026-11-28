@@ -45,6 +45,9 @@ export interface ShotView {
       convertedUrl?: string
       convertedSec?: number
       conversionId?: string
+      words?: { text: string; start: number; end: number }[]
+      transcriptMatch?: number
+      stale?: boolean
     }
   }[]
   characterIds: string[]

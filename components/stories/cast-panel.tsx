@@ -204,6 +204,7 @@ export function CastPanel({
   onCharactersChange,
   onSetsChange,
   onVoicesChange,
+  onVoiceAssigned,
   onCastChange,
 }: {
   characters: CharacterView[]
@@ -215,6 +216,8 @@ export function CastPanel({
   onCharactersChange: (next: CharacterView[]) => void
   onSetsChange: (next: SetView[]) => void
   onVoicesChange: (next: VoiceView[]) => void
+  /** A character's voice changed: their speech in shots may be out of date. */
+  onVoiceAssigned: () => void
   onCastChange: (next: { characterIds?: string[]; setIds?: string[] }) => void
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -303,6 +306,7 @@ export function CastPanel({
                             : item
                         )
                       )
+                      onVoiceAssigned()
                     }}
                     className="mt-1 h-7 w-full rounded-md border border-hairline bg-panel px-1 text-xs text-foreground"
                   >

@@ -100,10 +100,13 @@ export function buildShotPlane(input: {
   // Speech (spec 9.4, path A): a line's audio in the speaker's voice drives
   // the words and lip sync. A speaker with no line audio but a voice gets
   // that voice's sample as a timbre reference.
-  const spoken = shot.lines.filter((line) => line.audio?.convertedUrl)
+  // Audio in a voice the speaker no longer has is left out.
+  const current = (line: (typeof shot.lines)[number]) =>
+    Boolean(line.audio?.convertedUrl && !line.audio.stale)
+  const spoken = shot.lines.filter(current)
   shot.lines.forEach((line, index) => {
     const speaker = byId(input.characters, line.characterId)
-    if (!speaker || !line.audio?.convertedUrl) return
+    if (!speaker || !current(line) || !line.audio?.convertedUrl) return
     media.push({
       role: "audio",
       url: line.audio.convertedUrl,

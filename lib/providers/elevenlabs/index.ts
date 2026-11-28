@@ -10,7 +10,7 @@ import {
 } from "@/lib/storage"
 
 import { asRecord, PlatformError } from "../errors"
-import type { GenerationProvider, PlatformRequest } from "../types"
+import type { GenerationProvider, PlatformRequest, Transcript } from "../types"
 
 import { elevenlabs } from "./client"
 
@@ -25,6 +25,10 @@ import { elevenlabs } from "./client"
 const RESULTS = "provider-results/elevenlabs"
 const resultKey = (id: string) => `${RESULTS}/${id}.mp3`
 const errorKey = (id: string) => `${RESULTS}/${id}.error.json`
+const wordsKey = (id: string) => `${RESULTS}/${id}.words.json`
+
+/** Speech outputs are transcribed for captions and to check the words. */
+const SPEECH_PATHS = new Set(["voice-changer", "text-to-speech"])
 
 async function inputAudio(url: unknown): Promise<Blob> {
   if (typeof url !== "string") throw new Error("No input audio.")
@@ -55,6 +59,23 @@ async function execute(requestId: string, request: PlatformRequest) {
             ? await client.isolate({ audio: await inputAudio(body.audio_url) })
             : null
     if (!result) throw new Error(`Unknown ElevenLabs path ${request.path}`)
+    // Before the audio: once the take is complete, its words are there too.
+    // A failed transcription only means no captions; the take still counts.
+    if (SPEECH_PATHS.has(request.path)) {
+      const words = await client
+        .transcribe({
+          audio: new Blob([new Uint8Array(result.bytes)], {
+            type: "audio/mpeg",
+          }),
+        })
+        .catch(() => null)
+      if (words)
+        await putObject(
+          wordsKey(requestId),
+          Buffer.from(JSON.stringify(words)),
+          "application/json"
+        )
+    }
     await putObject(resultKey(requestId), result.bytes, "audio/mpeg")
   } catch (error) {
     const message =
@@ -107,4 +128,19 @@ export const elevenlabsProvider: GenerationProvider = {
   },
   // Synchronous API: no webhooks.
   parseWebhook: () => null,
+  async transcript(requestId): Promise<Transcript | null> {
+    if (!(await objectExists(wordsKey(requestId)))) return null
+    const saved = asRecord(
+      JSON.parse((await readObject(wordsKey(requestId), 1_000_000)).toString())
+    )
+    const words = Array.isArray(saved.words) ? saved.words.map(asRecord) : []
+    return {
+      text: typeof saved.text === "string" ? saved.text : "",
+      words: words.map((word) => ({
+        text: String(word.text ?? ""),
+        start: Number(word.start ?? 0),
+        end: Number(word.end ?? 0),
+      })),
+    }
+  },
 }

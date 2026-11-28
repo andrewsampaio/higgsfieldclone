@@ -81,4 +81,12 @@ export interface GenerationProvider {
   createUpload?(contentType: string): Promise<UploadTicket>
   /** The request id and terminal status in a webhook body, or null when it isn't one. */
   parseWebhook(payload: unknown): WebhookEnvelope | null
+  /** What a finished speech output says, word by word, when the provider transcribed it. */
+  transcript?(requestId: string): Promise<Transcript | null>
+}
+
+/** Words with their start and end in seconds from the start of the audio. */
+export interface Transcript {
+  text: string
+  words: { text: string; start: number; end: number }[]
 }

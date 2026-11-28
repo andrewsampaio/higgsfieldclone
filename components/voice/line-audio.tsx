@@ -12,8 +12,10 @@ import { announceBalanceChange } from "@/components/providers/app-providers"
 import { AssetLibraryModal } from "@/components/studio/asset-library"
 import { Button } from "@/components/ui/button"
 import { isInFlight, type GenerationView } from "@/lib/generations/view"
+import { MATCH_WARNING } from "@/lib/stories/captions"
 import type { CharacterView, ShotView } from "@/lib/stories/view"
 import { uploadAsset, type AssetLibraryItem } from "@/lib/studio/uploads"
+import { cn } from "@/lib/utils"
 
 import { Recorder } from "./recorder"
 
@@ -182,17 +184,34 @@ export function LineAudio({
           ) : null}
           {audio.convertedUrl ? (
             <figure className="flex flex-col gap-1">
-              <figcaption className="text-[11px] text-lime">
-                In {voiceName}&apos;s voice
-                {audio.convertedSec
-                  ? ` · ${audio.convertedSec.toFixed(1)} s`
-                  : ""}{" "}
-                · used in the shot
+              <figcaption
+                className={cn(
+                  "text-[11px]",
+                  audio.stale ? "text-[#f3c977]" : "text-lime"
+                )}
+              >
+                {audio.stale
+                  ? `In ${voiceName}'s old voice · not used, apply the voice again`
+                  : `In ${voiceName}'s voice${
+                      audio.convertedSec
+                        ? ` · ${audio.convertedSec.toFixed(1)} s`
+                        : ""
+                    } · used in the shot`}
               </figcaption>
               <audio src={audio.convertedUrl} controls className="h-8 w-full" />
             </figure>
           ) : null}
         </div>
+      ) : null}
+      {audio?.convertedUrl &&
+      !audio.stale &&
+      audio.transcriptMatch !== undefined &&
+      audio.transcriptMatch < MATCH_WARNING ? (
+        <p className="text-[11px] text-[#f3c977]">
+          The voice take may not say the line as written (
+          {Math.round(audio.transcriptMatch * 100)}% of the words match). Listen
+          before using it.
+        </p>
       ) : null}
       {error ? <p className="text-[11px] text-[#ff8fb3]">{error}</p> : null}
     </div>

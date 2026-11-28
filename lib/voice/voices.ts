@@ -207,11 +207,48 @@ export async function assignVoice(
     if (!(await voices.findOne({ _id: voice, userId })))
       throw new NotFoundError("Voice not found.")
   }
-  const result = await characters.updateOne(
+  const now = new Date()
+  const before = await characters.findOneAndUpdate(
     { _id: objectIdOrNotFound(characterId), userId },
     voice
-      ? { $set: { voiceId: voice, updatedAt: new Date() } }
-      : { $unset: { voiceId: "" }, $set: { updatedAt: new Date() } }
+      ? { $set: { voiceId: voice, updatedAt: now } }
+      : { $unset: { voiceId: "" }, $set: { updatedAt: now } },
+    { returnDocument: "before" }
   )
-  if (!result.matchedCount) throw new NotFoundError("Character not found.")
+  if (!before) throw new NotFoundError("Character not found.")
+  if (!before.voiceId || (voice && before.voiceId.equals(voice))) return
+  // Spec 9.6: speech made in the old voice is out of date, and so are the
+  // takes that used it.
+  const { shots } = await collections()
+  const spoke = {
+    userId,
+    lines: {
+      $elemMatch: {
+        characterId: before._id,
+        "audio.convertedUrl": { $exists: true },
+      },
+    },
+  }
+  await shots.updateMany(
+    {
+      ...spoke,
+      $or: [
+        { draftGenerationId: { $exists: true } },
+        { finalGenerationId: { $exists: true } },
+      ],
+    },
+    { $set: { stale: true, updatedAt: now } }
+  )
+  await shots.updateMany(
+    spoke,
+    { $set: { "lines.$[line].audio.stale": true, updatedAt: now } },
+    {
+      arrayFilters: [
+        {
+          "line.characterId": before._id,
+          "line.audio.convertedUrl": { $exists: true },
+        },
+      ],
+    }
+  )
 }

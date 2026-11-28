@@ -95,8 +95,20 @@ class FakeElevenLabs {
       return new Response(new Uint8Array(mp3(200)), {
         headers: { "content-type": "audio/mpeg" },
       })
+    if (path === "/v1/speech-to-text")
+      return Response.json({
+        text: this.heard,
+        words: this.heard.split(" ").map((text, index) => ({
+          text,
+          type: "word",
+          start: index * 0.5,
+          end: index * 0.5 + 0.4,
+        })),
+      })
     return Response.json({ detail: "Unhandled" }, { status: 404 })
   }
+  /** What the transcription "hears" in any speech. */
+  heard = "Nossa! Isso mudaria minha rotina."
 }
 
 let fakeRunware: FakeRunware
@@ -286,6 +298,14 @@ describe("a line in the character's voice", () => {
       recordingUrl: recording,
       convertedUrl: done!.outputs[0]!.url,
       conversionId: take.id,
+      transcriptMatch: 1,
+    })
+    // The take was transcribed with word times, for captions.
+    expect(updated.lines[0]!.audio!.words).toHaveLength(5)
+    expect(updated.lines[0]!.audio!.words![1]).toEqual({
+      text: "Isso",
+      start: 0.5,
+      end: 0.9,
     })
 
     // Editing another field keeps the line's audio.
@@ -316,6 +336,62 @@ describe("a line in the character's voice", () => {
       "@Audio1 is Ana's exact speech for line 1."
     )
     expect(String(sent.positivePrompt)).toContain("Lip-sync each speaker")
+  })
+
+  it("flags takes that don't say the line, and marks speech stale when the voice changes", async () => {
+    const user = await createUser({ topup: 5000 })
+    const { ana, story, shot } = await scene(user)
+    const clara = await voices.addLibraryVoice(user.objectId, {
+      providerVoiceId: "lib-1",
+    })
+    await voices.assignVoice(user.objectId, ana.id, clara.id)
+    await stories.setLineRecording(
+      user.objectId,
+      shot.id,
+      0,
+      await audioUpload(user, "line.mp3")
+    )
+    fake.heard = "Bom dia a todos"
+    const take = await applyVoiceToLine(user, {
+      shotId: shot.id,
+      index: 0,
+      mode: "convert",
+    })
+    await settle()
+    const attached = await stories.attachLineConversion(
+      user.objectId,
+      shot.id,
+      0,
+      take.id
+    )
+    expect(attached.lines[0]!.audio!.transcriptMatch).toBe(0)
+
+    // A take of the shot exists; then Ana gets another voice.
+    const { shots } = await collections()
+    await shots.updateOne(
+      { _id: new ObjectId(shot.id) },
+      { $set: { draftGenerationId: new ObjectId() } }
+    )
+    const other = await voices.addLibraryVoice(user.objectId, {
+      providerVoiceId: "lib-1",
+    })
+    await voices.assignVoice(user.objectId, ana.id, other.id)
+    const after = (await stories.getStory(user.objectId, story.id)).shots[0]!
+    expect(after.stale).toBe(true)
+    expect(after.lines[0]!.audio).toMatchObject({ stale: true })
+
+    // The stale speech no longer drives the shot; the new voice's sample does.
+    await submitGeneration(user, {
+      submitKey: crypto.randomUUID(),
+      modelId: "ignored",
+      prompt: "",
+      media: [],
+      settings: { draft: true },
+      shotId: shot.id,
+    })
+    const prompt = String(fakeRunware.submits.at(-1)!.positivePrompt)
+    expect(prompt).not.toContain("exact speech")
+    expect(prompt).toContain("a sample of Ana's voice")
   })
 
   it("refunds a conversion the provider rejects", async () => {

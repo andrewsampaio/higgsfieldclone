@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/collections"
 import { NotFoundError, UserFacingError } from "@/lib/errors"
 import { resolveOwnedMedia } from "@/lib/generations/media"
+import { provider } from "@/lib/providers"
 import { objectIdOrNotFound } from "@/lib/ids"
 
 import {
@@ -21,6 +22,7 @@ import {
   toShotView,
   toStoryView,
 } from "./serialize"
+import { matchScore } from "./captions"
 import type { ShotView, StoryDetailView, StoryView } from "./view"
 
 /**
@@ -622,6 +624,15 @@ export async function attachLineConversion(
   const output = generation.outputs.find((item) => item.kind === "audio")
   if (generation.status !== "completed" || !output)
     throw new UserFacingError("That voice take isn't finished yet.", "NOT_DONE")
+  const { characters } = await collections()
+  const [speaker, transcript] = await Promise.all([
+    characters.findOne({ _id: line.characterId, userId }),
+    generation.providerRequestId
+      ? (provider(generation.provider).transcript?.(
+          generation.providerRequestId
+        ) ?? null)
+      : null,
+  ])
   return saveLineAudio(userId, shot, index, {
     ...(line.audio?.recordingUrl
       ? {
@@ -634,6 +645,13 @@ export async function attachLineConversion(
     convertedUrl: output.url,
     ...(output.durationSec ? { convertedSec: output.durationSec } : {}),
     conversionId: generation._id,
+    ...(speaker?.voiceId ? { voiceId: speaker.voiceId } : {}),
+    ...(transcript?.words.length
+      ? {
+          words: transcript.words,
+          transcriptMatch: matchScore(line.text, transcript.text),
+        }
+      : {}),
   })
 }
 

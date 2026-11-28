@@ -7,10 +7,11 @@ import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react"
 import {
   addShotAction,
   deleteShotAction,
+  getStoryAction,
   reorderShotsAction,
   updateStoryAction,
 } from "@/app/actions/stories"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type {
   CharacterView,
@@ -144,6 +145,13 @@ export function StoryEditor({
         <span className="ml-auto font-mono text-xs text-muted-foreground">
           {shots.length} shots · {totalSeconds} s
         </span>
+        <a
+          href={`/api/stories/${story.id}/captions`}
+          download
+          className={buttonVariants({ size: "sm", variant: "ghost" })}
+        >
+          Captions (.srt)
+        </a>
       </header>
 
       {error ? (
@@ -294,6 +302,10 @@ export function StoryEditor({
             onCharactersChange={setCharacters}
             onSetsChange={setSets}
             onVoicesChange={setVoices}
+            onVoiceAssigned={async () => {
+              const result = await getStoryAction(story.id)
+              if (result.ok) setShots(result.data.shots)
+            }}
             onCastChange={saveStory}
           />
         </aside>

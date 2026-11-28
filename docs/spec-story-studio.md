@@ -676,6 +676,17 @@ Com os tempos por palavra da transcrição, gerar arquivo `.srt` por plano e por
 - Um plano com fala gravada e convertida gera vídeo em que a personagem diz o texto com a interpretação da gravação (verificação manual, registrada com o vídeo em `docs/`).
 - Trocar a voz do personagem marca como desatualizadas as conversões e os planos que as usam.
 
+### 9.7 Como ficou (as-built)
+
+- **Caminho A** implementado no P5 (`buildShotPlane`): o áudio convertido entra como `@Audio` com a instrução de sincronia labial; sem áudio convertido, a amostra da voz do personagem entra como timbre. B e C continuam dependendo do P7 (FFmpeg, D1).
+- **Transcrição**: cada take de voz (conversão ou texto para fala) é transcrito na mesma execução, com `scribe_v3` e tempos por palavra, e salvo ao lado do áudio (`provider-results/elevenlabs/<id>.words.json`). Falha na transcrição não falha o take: só fica sem tempos. O custo da transcrição não está no preço do take; confirmar o valor da API e decidir se entra (D4).
+- A interface `GenerationProvider` ganhou `transcript?(requestId)`; `attachLineConversion` lê por ela, nunca pelo cliente da ElevenLabs.
+- **Conferência do texto** (pendência do 8.5): ao anexar, `matchScore` compara script e transcrição (palavras normalizadas, maior sequência comum). Abaixo de 0,7 a fala mostra um aviso, sem bloquear.
+- **Voz trocada** (critério 9.6): `assignVoice` marca `audio.stale` nas falas convertidas daquele personagem e `stale` nos planos que já têm take. O plano deixa de usar áudio desatualizado (volta para a amostra de timbre), e a interface pede para aplicar a voz de novo. O editor recarrega os planos depois da troca.
+- **Legendas** (`lib/stories/captions.ts`, funções puras): o texto exibido é o do roteiro; a transcrição só dá os tempos. Com o mesmo número de palavras, cada palavra usa o seu tempo; senão, o roteiro é distribuído no intervalo ouvido; sem áudio, na duração da gravação ou a 15 caracteres/s. As falas tocam em sequência a partir de 0,5 s, cada uma pela duração do seu áudio. Isso é uma aproximação: o modelo de vídeo decide o tempo real das falas. Cada legenda tem no máximo 42 caracteres e 6 s.
+- **Arquivos**: `GET /api/stories/:id/captions?shot=<id>` devolve o `.srt` do plano; sem `shot`, o da história, com os planos que têm take aprovado (ou todos, enquanto nenhum tem), cortando cada legenda no fim do seu plano. Há botões no cabeçalho da história e no painel do plano.
+- **Testes**: `tests/captions.test.ts` (pontuação, tempos, divisão, sequência, SRT) e, em `tests/voice.test.ts`, a transcrição anexada à fala, o aviso de divergência e a marcação de desatualizado com a troca de voz.
+
 ## 10. P7: pré-visualização e exportação
 
 - **Pré-visualização**: tocar os planos aprovados em sequência no navegador, sem renderizar arquivo.

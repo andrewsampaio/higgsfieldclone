@@ -360,6 +360,14 @@ export interface LineAudio {
   convertedSec?: number
   /** The voice-changer generation that made `convertedUrl`. */
   conversionId?: ObjectId
+  /** The character's voice when it was converted. */
+  voiceId?: ObjectId
+  /** What the converted audio says, with word times, for captions. */
+  words?: { text: string; start: number; end: number }[]
+  /** 0–1: how closely those words follow the line's text. */
+  transcriptMatch?: number
+  /** The speaker's voice changed after the conversion: apply it again. */
+  stale?: boolean
 }
 
 export interface ShotDoc {
@@ -387,7 +395,10 @@ export interface ShotDoc {
   finalGenerationId?: ObjectId
   /** Last frame of the approved generation, which opens the next shot. */
   lastFrame?: OwnedImage
-  /** True when the shot it continues from changed after it was made. */
+  /**
+   * True when something the shot was made from changed after it was made:
+   * the shot it continues from, or a speaker's voice.
+   */
   stale: boolean
   createdAt: Date
   updatedAt: Date
