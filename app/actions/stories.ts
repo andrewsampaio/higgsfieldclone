@@ -13,17 +13,21 @@ import {
   updateCharacter,
   updateSet,
 } from "@/lib/stories/cast"
+import { quoteShot, shotTakes } from "@/lib/stories/shot-submit"
 import {
   addShot,
+  approveTake,
   createStory,
   deleteShot,
   deleteStory,
   getStory,
   listStories,
   reorderShots,
+  setShotMedia,
   updateShot,
   updateStory,
 } from "@/lib/stories/stories"
+import type { GenerationView } from "@/lib/generations/view"
 import type {
   CharacterView,
   SetView,
@@ -98,6 +102,36 @@ export async function deleteShotAction(
     await deleteShot(await userId(), id)
     return null
   })
+}
+
+export async function setShotMediaAction(
+  id: string,
+  input: unknown
+): Promise<ActionResult<ShotView>> {
+  return runAction(async () => setShotMedia(await userId(), id, input))
+}
+
+export async function shotTakesAction(
+  id: string
+): Promise<ActionResult<GenerationView[]>> {
+  return runAction(async () => shotTakes(await userId(), id))
+}
+
+export async function quoteShotAction(
+  id: string,
+  input: unknown
+): Promise<ActionResult<{ credits: number; prompt: string }>> {
+  return runAction(async () => quoteShot(await userId(), id, input))
+}
+
+export async function approveTakeAction(
+  shotId: string,
+  generationId: string,
+  lastFrameUrl?: string
+): Promise<ActionResult<ShotView[]>> {
+  return runAction(async () =>
+    approveTake(await userId(), shotId, generationId, lastFrameUrl)
+  )
 }
 
 /* ── Characters ───────────────────────────────────────────────────────── */

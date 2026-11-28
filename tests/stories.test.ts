@@ -88,7 +88,7 @@ describe("cast", () => {
     expect(detail.sets.map((s) => s.id)).toEqual([office.id])
     expect(detail.story).toMatchObject({
       aspectRatio: "9:16",
-      modelId: "seedance-2.5",
+      modelId: "seedance-2.5-runware",
       shotCount: 0,
     })
   })

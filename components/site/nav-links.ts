@@ -21,6 +21,11 @@ export function navLinks(): NavLink[] {
       label: "Video",
       match: (path) => path.startsWith("/video"),
     },
+    {
+      href: "/stories",
+      label: "Stories",
+      match: (path) => path.startsWith("/stories"),
+    },
   ]
   if (surfaces.includes("audio"))
     links.push({

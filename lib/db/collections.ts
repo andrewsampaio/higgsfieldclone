@@ -110,6 +110,8 @@ export interface GenerationDoc {
   providerMeta?: { costUsd?: number; draftId?: string }
   /** The draft this generation finalizes. */
   parentGenerationId?: ObjectId
+  /** The story shot this generation is a take of. */
+  shotId?: ObjectId
   /** Credits charged, and how they split across buckets. */
   cost: number
   costSplit: Credits

@@ -57,6 +57,11 @@ export async function ensureIndexes(database: Db): Promise<string[]> {
   )
   await add("generations.submit", { userId: 1, submitKey: 1 }, { unique: true })
   await add("generations.inflight", { status: 1, updatedAt: 1 })
+  await add(
+    "generations.shot",
+    { userId: 1, shotId: 1, createdAt: -1 },
+    { sparse: true }
+  )
   await add("generations.public", { isPublic: 1, publishedAt: -1 })
 
   await add("projects.user", { userId: 1, updatedAt: -1 })

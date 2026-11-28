@@ -12,6 +12,7 @@ import {
   type StoryDoc,
 } from "@/lib/db/collections"
 import { NotFoundError, UserFacingError } from "@/lib/errors"
+import { resolveOwnedMedia } from "@/lib/generations/media"
 import { objectIdOrNotFound } from "@/lib/ids"
 
 import {
@@ -31,7 +32,8 @@ import type { ShotView, StoryDetailView, StoryView } from "./view"
 const MAX_STORIES = 200
 const MAX_SHOTS = 60
 const MAX_CAST = 20
-const DEFAULT_MODEL = "seedance-2.5"
+/** Story shots need frames, references and voices in one request. */
+const DEFAULT_MODEL = "seedance-2.5-runware"
 
 const idList = z.array(z.string()).max(MAX_CAST)
 
@@ -140,8 +142,10 @@ async function ownIds(
 
 function requireModel(modelId: string): string {
   const model = findModel(modelId)
-  if (!model || model.surface !== "video")
-    throw new UserFacingError("Pick a video model for this story.")
+  if (!model || model.surface !== "video" || !model.unifiedTray)
+    throw new UserFacingError(
+      "Pick a video model that takes frames, references and voices together."
+    )
   return model.id
 }
 
@@ -330,11 +334,20 @@ export async function updateStory(
 /** Deletes the story and its shots; generations stay in the library. */
 export async function deleteStory(userId: ObjectId, id: string): Promise<void> {
   const story = await ownStory(userId, id)
-  const { stories, shots } = await collections()
+  const { stories, shots, generations } = await collections()
+  const shotIds = (
+    await shots
+      .find({ userId, storyId: story._id }, { projection: { _id: 1 } })
+      .toArray()
+  ).map((shot) => shot._id)
   await withTransaction(async (session) => {
     await shots.deleteMany({ userId, storyId: story._id }, { session })
     await stories.deleteOne({ _id: story._id, userId }, { session })
   })
+  await generations.updateMany(
+    { userId, shotId: { $in: shotIds } },
+    { $unset: { shotId: "" } }
+  )
 }
 
 /* ── Shots ────────────────────────────────────────────────────────────── */
@@ -523,6 +536,163 @@ export async function reorderShots(
       .toArray()
     return after.map(toShotView)
   })
+}
+
+/* ── A shot's media tray and takes ────────────────────────────────────── */
+
+const trayInput = z.object({
+  /** Image for the first frame; null clears it. */
+  startFrame: z.url().max(2048).nullable().optional(),
+  endFrame: z.url().max(2048).nullable().optional(),
+  /** Extra references (images, videos, voices) with what they show. */
+  extraMedia: z
+    .array(
+      z.object({
+        role: z.enum(["reference", "video", "audio"]),
+        url: z.url().max(2048),
+        name: z.string().trim().max(120).optional(),
+      })
+    )
+    .max(20)
+    .optional(),
+})
+
+/** Set a shot's own frames and extra media; every URL must be the user's. */
+export async function setShotMedia(
+  userId: ObjectId,
+  shotId: string,
+  raw: unknown
+): Promise<ShotView> {
+  const input = trayInput.parse(raw)
+  const { shots } = await collections()
+  const shot = await shots.findOne({ _id: objectIdOrNotFound(shotId), userId })
+  if (!shot) throw new NotFoundError("Shot not found.")
+  const frame = async (url: string) => {
+    const [item] = await resolveOwnedMedia(userId, [{ role: "start", url }])
+    if (item!.kind !== "image")
+      throw new UserFacingError("Frames are images.", "NOT_AN_IMAGE")
+    return { url: item!.displayUrl }
+  }
+  const set: Record<string, unknown> = { updatedAt: new Date() }
+  const unset: Record<string, ""> = {}
+  if (input.startFrame === null) unset.startFrame = ""
+  else if (input.startFrame)
+    set.startFrame = { ...(await frame(input.startFrame)), source: "upload" }
+  if (input.endFrame === null) unset.endFrame = ""
+  else if (input.endFrame) set.endFrame = await frame(input.endFrame)
+  if (input.extraMedia) {
+    const owned = await resolveOwnedMedia(
+      userId,
+      input.extraMedia.map(({ role, url }) => ({ role, url }))
+    )
+    set.extraMedia = owned.map((item, index) => {
+      const expected = input.extraMedia![index]!.role
+      const kind = expected === "reference" ? "image" : expected
+      if (item.kind !== kind)
+        throw new UserFacingError(
+          `That file isn't ${kind === "image" ? "an image" : `a ${kind}`}.`,
+          "WRONG_KIND"
+        )
+      const name = input.extraMedia![index]!.name
+      return {
+        role: expected,
+        kind: item.kind,
+        url: item.displayUrl,
+        ...(name ? { name } : {}),
+      }
+    })
+  }
+  const updated = await shots.findOneAndUpdate(
+    { _id: shot._id, userId },
+    { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
+    { returnDocument: "after" }
+  )
+  if (!updated) throw new NotFoundError("Shot not found.")
+  return toShotView(updated)
+}
+
+/**
+ * Choose a finished take for its shot: a final when it finalized a draft,
+ * otherwise the draft. `lastFrameUrl` is the take's last frame, extracted in
+ * the browser and uploaded; when it changes, every continuous shot after this
+ * one, up to the next cut, is marked stale.
+ */
+export async function approveTake(
+  userId: ObjectId,
+  shotId: string,
+  generationId: string,
+  lastFrameUrl?: string
+): Promise<ShotView[]> {
+  const { shots, generations } = await collections()
+  const shot = await shots.findOne({ _id: objectIdOrNotFound(shotId), userId })
+  if (!shot) throw new NotFoundError("Shot not found.")
+  const take = await generations.findOne({
+    _id: objectIdOrNotFound(generationId),
+    userId,
+    shotId: shot._id,
+  })
+  if (!take) throw new NotFoundError("Take not found.")
+  if (take.status !== "completed")
+    throw new UserFacingError(
+      "Only a finished take can be approved.",
+      "NOT_DONE"
+    )
+  let lastFrame: { url: string } | undefined
+  if (lastFrameUrl) {
+    const [item] = await resolveOwnedMedia(userId, [
+      { role: "start", url: lastFrameUrl },
+    ])
+    if (item!.kind !== "image")
+      throw new UserFacingError(
+        "The last frame must be an image.",
+        "NOT_AN_IMAGE"
+      )
+    lastFrame = { url: item!.displayUrl }
+  }
+  const changed = Boolean(lastFrame && lastFrame.url !== shot.lastFrame?.url)
+  const now = new Date()
+  await withTransaction(async (session) => {
+    const story = await ownStory(userId, shot.storyId.toHexString(), session)
+    await lockStory(story, session)
+    await shots.updateOne(
+      { _id: shot._id, userId },
+      {
+        $set: {
+          ...(take.parentGenerationId
+            ? { finalGenerationId: take._id }
+            : { draftGenerationId: take._id }),
+          ...(lastFrame ? { lastFrame } : {}),
+          stale: false,
+          updatedAt: now,
+        },
+      },
+      { session }
+    )
+    if (!changed) return
+    const after = await shots
+      .find(
+        { userId, storyId: story._id, order: { $gt: shot.order } },
+        { session }
+      )
+      .sort({ order: 1 })
+      .toArray()
+    const dependent = []
+    for (const next of after) {
+      if (next.transition !== "continuous") break
+      dependent.push(next._id)
+    }
+    if (dependent.length)
+      await shots.updateMany(
+        { _id: { $in: dependent }, userId },
+        { $set: { stale: true, updatedAt: now } },
+        { session }
+      )
+  })
+  const all = await shots
+    .find({ userId, storyId: shot.storyId })
+    .sort({ order: 1 })
+    .toArray()
+  return all.map(toShotView)
 }
 
 /** Removes a shot and closes the gap; a continuous shot that followed it goes stale. */

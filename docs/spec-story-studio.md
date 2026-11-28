@@ -14,7 +14,7 @@ Conferida contra o código em 2026-11-28. Resultado por pacote:
 | P3 dados de histórias | **Concluído** (6.1) | nada |
 | P0 testes manuais | Não | chaves da Runware e da ElevenLabs, criadas pelo dono do produto |
 | P2 adaptador Runware | **Concluído contra o mock** (5.6) | confirmar com chave real os itens de 5.6 |
-| P4 painel do plano | Depois de P2 e P3 | a redação do bloco de papéis depende de S1 |
+| P4 painel do plano | **Concluído contra o mock** (7.7) | redação final do bloco de papéis depende de S1 |
 | P5 Voice Studio | Depois de P1 e P3 | decisão D4 (preço) e S7 |
 | P6 áudio no vídeo | Não | S2, S3 e S4 escolhem o caminho |
 | P7 exportação | Parcial | arquivo único depende de D1 |
@@ -392,6 +392,17 @@ Essa função roda no servidor dentro de `submitGeneration` quando o pedido traz
 - E2E com o mock: criar história com dois personagens e três planos contínuos, gerar rascunhos, aprovar, finalizar um plano.
 - Refazer o plano 1 marca os planos 2 e 3 como desatualizados.
 - O mesmo pedido montado no cliente e no servidor é idêntico (teste de unidade sobre `buildShotPlane`).
+
+### 7.7 Como ficou (implementado em 2026-11-28)
+
+- **Telas**: `/stories` (lista e criação) e `/stories/[id]` (planos à esquerda, plano no centro, elenco e cenários à direita), com os componentes e o visual atuais. Link "Stories" no topo.
+- **Montagem no servidor**: `lib/stories/plane.ts` (`buildShotPlane`) e `lib/stories/shot-submit.ts`. Um envio com `shotId` ignora prompt, mídia e modelo do cliente; o cliente escolhe só rascunho ou não, e a resolução. As falas entram como `Ana says in natural Brazilian Portuguese: "…"`; `@Ana` vira `Ana` e o bloco de papéis liga cada nome às imagens.
+- **Histórias exigem modelo com bandeja única** (`unifiedTray`); o padrão é `seedance-2.5-runware`.
+- **Bandeja**: quadro inicial, final e mídia extra por plano (`setShotMedia`), sempre conferindo a posse. O menu "Usar como" por item ficou para depois: no editor, cada lugar já diz o papel (início, fim, extra).
+- **Tomadas**: lista por plano, consulta enquanto há geração em andamento, rascunho → 1080p ou 4K, e "Approve", que extrai o último quadro no navegador, sobe como upload e o grava no plano. Os planos contínuos seguintes, até o próximo corte, ficam desatualizados.
+- **Preço e prompt**: cada botão mostra o custo calculado no servidor; "What the model receives" mostra o prompt final.
+- **Testes**: `tests/shots.test.ts` (montagem, envio, aprovação, posse) e `e2e/stories.spec.ts` (criar, rascunho, aprovar, desatualizado). O E2E precisa do stack reiniciado com o mock da Runware.
+- **Não feito aqui**: reordenar arrastando (há botões subir e descer), bandeja única no gerador genérico (o gerador comum continua com o visual atual).
 
 ## 8. P5: Voice Studio
 

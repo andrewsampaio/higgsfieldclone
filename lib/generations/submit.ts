@@ -42,6 +42,8 @@ import type { PlatformRequest } from "@/lib/providers/types"
 import { webhookUrlFor } from "@/lib/providers/webhook"
 import { enforceRateLimit, LIMITS } from "@/lib/rate-limit"
 
+import { shotSubmitInput } from "@/lib/stories/shot-submit"
+
 import { resolveOwnedMedia } from "./media"
 import { toGenerationView } from "./serialize"
 import type { GenerationView } from "./view"
@@ -65,6 +67,11 @@ export const submitSchema = z.object({
   presetId: z.string().max(80).optional(),
   /** A finished draft of this model to finalize (drafts only). */
   fromDraft: z.string().optional(),
+  /**
+   * Generate a story shot: the server assembles prompt, media and framing
+   * from the shot (lib/stories/plane.ts); the client's are ignored.
+   */
+  shotId: z.string().optional(),
 })
 
 export type SubmitInput = z.input<typeof submitSchema>
@@ -141,7 +148,20 @@ export async function submitGeneration(
   user: SessionUser,
   raw: unknown
 ): Promise<GenerationView> {
-  const input = submitSchema.parse(raw)
+  const parsed = submitSchema.parse(raw)
+  const shot = parsed.shotId
+    ? await shotSubmitInput(user.objectId, parsed.shotId)
+    : undefined
+  const input = shot
+    ? {
+        ...parsed,
+        modelId: shot.modelId,
+        prompt: shot.prompt,
+        media: shot.media,
+        settings: { ...parsed.settings, ...shot.settings },
+        projectId: shot.story.projectId?.toHexString() ?? null,
+      }
+    : parsed
   await enforceRateLimit(
     `submit:${user.id}`,
     LIMITS.submitPerUser.limit,
@@ -228,6 +248,7 @@ export async function submitGeneration(
     modelPath: request.path,
     requestBody: request.body,
     ...(draft ? { parentGenerationId: draft.parentId } : {}),
+    ...(shot ? { shotId: shot.shot._id } : {}),
     prompt: draft?.prompt ?? plane.prompt.text,
     settings: plane.settings,
     media: media.map(({ role, kind, displayUrl, name }) => ({
